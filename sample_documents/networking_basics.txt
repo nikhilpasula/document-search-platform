@@ -1,0 +1,4 @@
+Cloud Networking and Deployment Basics
+Nginx acts as a reverse proxy in front of Gunicorn on Amazon EC2.
+Security groups control inbound traffic on ports 22 (SSH), 80 (HTTP), and 443 (HTTPS).
+Restricting SSH access to your own IP address reduces exposure to unauthorized login attempts.

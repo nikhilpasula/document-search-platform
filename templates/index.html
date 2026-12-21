@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocSearch — Document Upload & Keyword Search</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-page="home">
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand">DocSearch</a>
+      <nav class="nav">
+        <a href="/" class="nav-link active">Home</a>
+        <a href="/documents" class="nav-link">Documents</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="stats-grid" aria-label="Document statistics">
+      <div class="stat-card">
+        <span class="stat-label">Total files</span>
+        <span class="stat-value" id="stat-total">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Indexed</span>
+        <span class="stat-value stat-success" id="stat-completed">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Failed</span>
+        <span class="stat-value stat-danger" id="stat-failed">0</span>
+      </div>
+    </section>
+
+    <section class="card upload-card">
+      <form id="upload-form">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload PDF or TXT document">
+          <p class="dropzone-title">Drag and drop documents here</p>
+          <p class="dropzone-subtitle">PDF and TXT | Maximum 5 MB</p>
+          <input type="file" id="file-input" name="file" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+          <button type="button" id="browse-btn" class="btn btn-primary">Browse files</button>
+        </div>
+      </form>
+      <div id="upload-status" class="status-banner hidden" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card search-card">
+      <form id="search-form" class="search-form">
+        <input
+          type="search"
+          id="search-input"
+          class="search-input"
+          placeholder="Search document contents..."
+          aria-label="Search document contents"
+          required
+        >
+        <button type="submit" id="search-btn" class="btn btn-primary">Search</button>
+        <button type="button" id="clear-search-btn" class="btn btn-secondary hidden">Clear</button>
+      </form>
+      <div id="search-results" class="search-results hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-header">
+        <h2>Recent documents</h2>
+        <a href="/documents" class="text-link">View all</a>
+      </div>
+      <div id="recent-documents-list" class="doc-list">
+        <p class="muted">Loading documents...</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Python and Flask Web Development Notes
+Python 3 is used with the Flask web framework to build REST APIs and serve HTML templates.
+Boto3 is the official AWS SDK for Python, enabling integration with Amazon S3 and Amazon DynamoDB.
+The pypdf library extracts embedded plain text from PDF documents without requiring external OCR tools.

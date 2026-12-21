@@ -1,0 +1,4 @@
+Amazon DynamoDB Indexing Guide
+DynamoDB is a serverless NoSQL key-value and document database.
+The Documents table uses document_id as its string partition key with on-demand capacity mode.
+A paginated Scan operation retrieves completed records for small-dataset keyword search.
