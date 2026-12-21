@@ -555,7 +555,8 @@ const ICONS = {
 };
 const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 const tile = name => { const e = extOf(name) === 'pdf' ? 'pdf' : 'txt'; return `<span class="ftile ${e}" aria-hidden="true">${e.toUpperCase()}</span>`; };
-const badge = s => `<span class="badge ${esc(s)}">${{ indexed: 'Indexed', processing: 'Processing', failed: 'Failed' }[s] || esc(s)}</span>`;
+const STATUS_LABELS = { indexed: 'Indexed', processing: 'Processing', failed: 'Failed' };
+const badge = s => `<span class="badge ${esc(s)}">${STATUS_LABELS[s] || esc(s)}</span>`;
 
 function toast(msg, kind = 'ok') {
   const el = document.createElement('div');

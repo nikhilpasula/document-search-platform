@@ -89,6 +89,13 @@ def test_health_endpoint(client):
     assert res.get_json() == {"status": "ok"}
 
 
+def test_index_page_renders(client):
+    test_client, _, _ = client
+    res = test_client.get("/")
+    assert res.status_code == 200
+    assert b"DocSearch" in res.data
+
+
 def test_upload_search_and_download_workflow(client):
     test_client, fake_db, fake_s3 = client
 
