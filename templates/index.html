@@ -1,77 +1,988 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DocSearch — Document Upload & Keyword Search</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DocSearch — Find anything inside your documents</title>
+<meta name="description" content="Upload PDFs and text files, extract their contents, and search every word instantly." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300..500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ═══════════════════════════════════════════════════════════
+     DESIGN TOKENS
+     Base canvas + type: Notion      · Stats / table / status: Linear
+     Hero + search: Algolia/Perplexity · Highlights: Mintlify
+     ⌘K palette + keycaps: Raycast   · Emerald CTA: Supabase
+     ═══════════════════════════════════════════════════════════ */
+  :root {
+    --canvas: #f6f5f4;
+    --surface: #ffffff;
+    --surface-2: #f1f1ef;
+    --ink: #0b2833;
+    --ink-2: #475d65;
+    --ink-3: #839297;
+    --hair: rgba(11, 40, 51, 0.1);
+    --hair-strong: rgba(11, 40, 51, 0.18);
+
+    --night: #04161c;
+    --night-2: #0a2530;
+    --night-line: rgba(255, 255, 255, 0.1);
+    --on-night: #f4f7f7;
+    --on-night-2: rgba(244, 247, 247, 0.66);
+
+    --mint: #3ecf8e;
+    --mint-deep: #24b47e;
+    --mint-soft: rgba(62, 207, 142, 0.16);
+    --teal: #0f766e;
+
+    --ok: #146c43;     --ok-bg: #e2f4ea;
+    --warn: #8a5a00;   --warn-bg: #fbf0d4;
+    --err: #a8283a;    --err-bg: #fbe8eb;
+    --pdf: #b4412f;    --pdf-bg: #fbe9e5;
+    --txt: #0f766e;    --txt-bg: #def2ee;
+
+    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 28px; --r-pill: 9999px;
+    --shadow-1: 0 1px 2px rgba(11, 40, 51, 0.05);
+    --shadow-2: 0 1px 2px rgba(11, 40, 51, 0.04), 0 8px 24px rgba(11, 40, 51, 0.07);
+    --shadow-3: 0 24px 60px -12px rgba(4, 22, 28, 0.35);
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --container: 1160px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--canvas);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss03";
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  a { color: inherit; text-decoration: none; }
+  svg { flex-shrink: 0; }
+  :focus-visible { outline: 2px solid var(--mint-deep); outline-offset: 2px; border-radius: 6px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skip { position: absolute; left: 16px; top: -48px; z-index: 999; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--r-sm); transition: top 160ms; }
+  .skip:focus { top: 12px; }
+  .container { max-width: var(--container); margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+
+  /* ─── Buttons ─── */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; white-space: nowrap; transition: transform 160ms var(--ease), background 160ms, border-color 160ms, color 160ms, box-shadow 160ms; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--mint); color: #062218; box-shadow: inset 0 -1px 0 rgba(0,0,0,0.08); }
+  .btn-primary:hover { background: #52dba0; }
+  .btn-dark { background: var(--ink); color: #fff; }
+  .btn-dark:hover { background: #12384a; }
+  .btn-outline { background: var(--surface); border: 1px solid var(--hair-strong); color: var(--ink); }
+  .btn-outline:hover { background: var(--surface-2); }
+  .btn-ghost { color: var(--ink-2); }
+  .btn-ghost:hover { background: rgba(11, 40, 51, 0.06); color: var(--ink); }
+  .btn-danger { color: var(--err); }
+  .btn-danger:hover { background: var(--err-bg); }
+  .btn-danger.armed { background: var(--err); color: #fff; }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+  .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; }
+  .btn-lg { height: 46px; padding: 0 22px; font-size: 15px; border-radius: 12px; }
+
+  .kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 5px; font: 500 11px/1 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-2); background: linear-gradient(#fff, #f1f1ef); border: 1px solid var(--hair-strong); border-bottom-width: 2px; }
+  .on-dark .kbd { color: var(--on-night-2); background: linear-gradient(#143341, #0c222c); border-color: var(--night-line); }
+
+  /* ─── Nav ─── */
+  .nav { position: sticky; top: 0; z-index: 80; background: rgba(246, 245, 244, 0.82); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid var(--hair); }
+  .nav-inner { height: 60px; display: flex; align-items: center; gap: 28px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; letter-spacing: -0.02em; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(145deg, #0f3a47, #04161c); display: grid; place-items: center; color: var(--mint); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+  .nav-links { display: flex; gap: 4px; list-style: none; }
+  .nav-links a { display: block; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink-2); transition: background 150ms, color 150ms; }
+  .nav-links a:hover { color: var(--ink); background: rgba(11, 40, 51, 0.05); }
+  .nav-links a[aria-current="page"] { color: var(--ink); font-weight: 500; background: rgba(11, 40, 51, 0.07); }
+  .nav-spacer { flex: 1; }
+  .nav-search { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px 0 12px; min-width: 240px; border-radius: 10px; border: 1px solid var(--hair-strong); background: var(--surface); color: var(--ink-3); font-size: 13.5px; transition: border-color 150ms; }
+  .nav-search:hover { border-color: var(--ink-3); }
+  .nav-search .grow { flex: 1; text-align: left; }
+
+  /* ─── Hero ─── */
+  .hero { margin-top: 16px; position: relative; overflow: hidden; border-radius: var(--r-xl); background: var(--night); color: var(--on-night); padding: 76px 32px 108px; text-align: center; isolation: isolate; box-shadow: var(--shadow-3); }
+  .hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: radial-gradient(60% 55% at 50% 0%, rgba(62, 207, 142, 0.22), transparent 70%), radial-gradient(40% 40% at 90% 90%, rgba(15, 118, 110, 0.35), transparent 70%), linear-gradient(180deg, #072129 0%, var(--night) 100%); }
+  .hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(var(--night-line) 1px, transparent 1px), linear-gradient(90deg, var(--night-line) 1px, transparent 1px); background-size: 56px 56px; opacity: 0.5; -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 30%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse 70% 70% at 50% 30%, #000 20%, transparent 75%); }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; border-radius: var(--r-pill); font-size: 12.5px; font-weight: 500; color: var(--on-night-2); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--night-line); }
+  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-soft); }
+  .hero h1 { font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: clamp(40px, 6.4vw, 72px); line-height: 1.04; letter-spacing: -0.025em; margin: 22px auto 16px; max-width: 800px; }
+  .hero h1 em { font-style: italic; color: var(--mint); }
+  .hero-lead { max-width: 540px; margin: 0 auto 34px; color: var(--on-night-2); font-size: 17px; line-height: 1.55; }
+
+  .composer { position: relative; max-width: 720px; margin: 0 auto; background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px rgba(255,255,255,0.12), 0 20px 50px -10px rgba(0,0,0,0.5); transition: box-shadow 200ms; }
+  .composer:focus-within { box-shadow: 0 0 0 2px var(--mint), 0 0 0 7px rgba(62, 207, 142, 0.18), 0 20px 50px -10px rgba(0,0,0,0.5); }
+  .composer-row { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; }
+  .composer-row > svg { color: var(--ink-3); }
+  .composer input { flex: 1; min-width: 0; height: 48px; border: 0; outline: 0; background: transparent; font-size: 17px; color: var(--ink); letter-spacing: -0.01em; }
+  .composer input::placeholder { color: var(--ink-3); }
+  .composer .kbd { margin-right: 4px; }
+  .composer-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px 12px 20px; border-top: 1px solid var(--hair); text-align: left; }
+  .composer-foot .label { font-size: 12px; color: var(--ink-3); margin-right: 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: 13px; font-weight: 500; color: var(--ink-2); background: var(--surface-2); border: 1px solid transparent; transition: background 150ms, color 150ms, border-color 150ms; }
+  .pill:hover { background: #e9e9e6; color: var(--ink); }
+  .pill[aria-pressed="true"], .pill.is-active { background: var(--ink); color: #fff; }
+  .pill.outline { background: transparent; border-color: var(--hair-strong); }
+  .composer-foot .spacer { flex: 1; }
+  .try { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 18px; font-size: 13px; color: var(--on-night-2); }
+  .try button { padding: 4px 12px; border-radius: var(--r-pill); border: 1px solid var(--night-line); color: var(--on-night); font-size: 13px; background: rgba(255,255,255,0.04); transition: background 150ms, border-color 150ms; }
+  .try button:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.25); }
+
+  /* ─── Stats ─── */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: -56px 0 0; position: relative; z-index: 2; padding: 0 24px; }
+  .stat { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-lg); padding: 18px 20px; box-shadow: var(--shadow-2); }
+  .stat-label { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+  .stat-value { font-size: 34px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+  .stat-sub { font-size: 12.5px; color: var(--ink-3); }
+  .stat-ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; }
+  .stat-ic.ok { background: var(--ok-bg); color: var(--ok); }
+  .stat-ic.warn { background: var(--warn-bg); color: var(--warn); }
+  .stat-ic.err { background: var(--err-bg); color: var(--err); }
+  .stat-ic.neutral { background: var(--surface-2); color: var(--ink-2); }
+  .meter { height: 4px; background: var(--surface-2); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .meter > i { display: block; height: 100%; width: 0; background: var(--mint-deep); border-radius: 4px; transition: width 800ms var(--ease); }
+
+  /* ─── Sections / Cards ─── */
+  .section { padding: 56px 0 0; }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+  .section-head h2 { font-size: 22px; font-weight: 650; letter-spacing: -0.025em; }
+  .section-head p { color: var(--ink-2); margin-top: 2px; font-size: 14.5px; }
+  .card { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+  .link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--teal); }
+  .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ─── Upload ─── */
+  .upload { padding: 16px; }
+  .dropzone { position: relative; display: grid; place-items: center; text-align: center; padding: 36px 20px; border-radius: 12px; border: 1.5px dashed var(--hair-strong); background: linear-gradient(180deg, #fbfbfa, #f6f6f4); transition: border-color 200ms, background 200ms, transform 200ms var(--ease); cursor: pointer; }
+  .dropzone:hover { border-color: var(--ink-3); }
+  .dropzone.is-over { border-color: var(--mint-deep); background: linear-gradient(180deg, #effaf4, #e6f6ee); transform: scale(1.005); }
+  .dz-ic { width: 46px; height: 46px; border-radius: 14px; background: var(--ink); color: var(--mint); display: grid; place-items: center; margin-bottom: 14px; box-shadow: 0 8px 20px -6px rgba(11, 40, 51, 0.4); }
+  .dropzone h3 { font-size: 16.5px; font-weight: 600; letter-spacing: -0.015em; }
+  .dropzone p { color: var(--ink-2); font-size: 13.5px; margin: 4px 0 16px; }
+  .pipeline { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 4px; margin-top: 18px; font-size: 12px; color: var(--ink-3); }
+  .pipeline span { display: inline-flex; align-items: center; gap: 6px; }
+  .pipeline span + span::before { content: ''; width: 18px; height: 1px; background: var(--hair-strong); margin-right: 6px; }
+  .queue { list-style: none; margin-top: 12px; display: grid; gap: 8px; }
+  .queue:empty { display: none; }
+  .q-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); animation: rise 300ms var(--ease); }
+  .q-name { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-meta { font-size: 12.5px; color: var(--ink-3); display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+  .q-bar { height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+  .q-bar > i { display: block; height: 100%; width: 0; background: var(--mint-deep); transition: width 250ms linear; }
+  .q-item.done .q-bar > i { background: var(--mint-deep); }
+  .q-item.fail .q-bar > i { background: var(--err); width: 100% !important; }
+  .q-steps { display: flex; gap: 6px; align-items: center; }
+  .q-steps i { width: 7px; height: 7px; border-radius: 50%; background: var(--hair-strong); transition: background 200ms, box-shadow 200ms; }
+  .q-steps i.on { background: var(--mint-deep); }
+  .q-steps i.now { background: var(--mint-deep); box-shadow: 0 0 0 4px var(--mint-soft); animation: pulse 1.2s ease-in-out infinite; }
+  .q-item.fail .q-steps i { background: var(--err); }
+
+  /* ─── File tile + badges ─── */
+  .ftile { width: 38px; height: 44px; border-radius: 8px; display: grid; place-items: center; font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: 0.04em; flex-shrink: 0; position: relative; }
+  .ftile.pdf { color: var(--pdf); background: var(--pdf-bg); }
+  .ftile.txt { color: var(--txt); background: var(--txt-bg); }
+  .ftile::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; background: linear-gradient(225deg, var(--surface) 50%, rgba(0,0,0,0.07) 50%); border-bottom-left-radius: 4px; border-top-right-radius: 8px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px 0 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500; }
+  .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.indexed { color: var(--ok); background: var(--ok-bg); }
+  .badge.processing { color: var(--warn); background: var(--warn-bg); }
+  .badge.processing::before { animation: pulse 1.2s ease-in-out infinite; }
+  .badge.failed { color: var(--err); background: var(--err-bg); }
+
+  /* ─── Results ─── */
+  .results { padding-top: 56px; scroll-margin-top: 80px; }
+  .results[hidden] { display: none; }
+  .results-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .results-head h2 { font-size: 22px; font-weight: 650; letter-spacing: -0.025em; }
+  .results-head h2 mark { background: none; color: var(--teal); }
+  .results-head .meta { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
+  .result-list { display: grid; gap: 12px; }
+  .result { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; padding: 18px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-lg); transition: border-color 160ms, box-shadow 160ms, transform 200ms var(--ease); cursor: pointer; animation: rise 360ms var(--ease) backwards; }
+  .result:hover { border-color: var(--hair-strong); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+  .result-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .result-title h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; word-break: break-word; }
+  .result-meta { font-size: 12.5px; color: var(--ink-3); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .snippet { margin-top: 12px; padding: 10px 14px; border-left: 2px solid var(--mint); background: #f8faf9; border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
+  mark.hit { background: rgba(62, 207, 142, 0.3); color: var(--ink); font-weight: 600; border-radius: 3px; padding: 0 2px; box-shadow: inset 0 -1px 0 rgba(36, 180, 126, 0.5); }
+  .terms { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .term { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); font-family: 'JetBrains Mono', monospace; }
+  .term b { color: var(--teal); font-weight: 600; }
+  .result-actions { display: flex; align-items: flex-start; gap: 4px; }
+  .empty { text-align: center; padding: 56px 24px; background: var(--surface); border: 1px dashed var(--hair-strong); border-radius: var(--r-lg); }
+  .empty .ic { width: 48px; height: 48px; border-radius: 14px; margin: 0 auto 16px; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2); }
+  .empty h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .empty p { color: var(--ink-2); max-width: 440px; margin: 6px auto 18px; }
+  .empty ul { list-style: none; display: inline-flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13.5px; color: var(--ink-2); margin-bottom: 20px; }
+  .empty li::before { content: '→'; color: var(--teal); margin-right: 8px; }
+
+  /* ─── Documents table (Linear) ─── */
+  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border-bottom: 1px solid var(--hair); }
+  .filter-input { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 9px; background: var(--surface); min-width: 220px; flex: 1; max-width: 320px; color: var(--ink-3); }
+  .filter-input:focus-within { border-color: var(--mint-deep); box-shadow: 0 0 0 3px var(--mint-soft); }
+  .filter-input input { border: 0; outline: 0; background: transparent; width: 100%; font-size: 14px; color: var(--ink); }
+  .select { height: 34px; padding: 0 30px 0 12px; border-radius: 9px; border: 1px solid var(--hair-strong); background: var(--surface) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475d65' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center; appearance: none; -webkit-appearance: none; font-size: 13.5px; cursor: pointer; }
+  .toolbar .count { margin-left: auto; font-size: 13px; color: var(--ink-3); }
+  .thead, .row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 96px 130px 110px 92px; gap: 16px; align-items: center; padding: 0 16px; }
+  .thead { height: 38px; font-size: 12px; font-weight: 500; color: var(--ink-3); background: #fafaf9; border-bottom: 1px solid var(--hair); text-transform: uppercase; letter-spacing: 0.05em; }
+  .row { min-height: 64px; border-bottom: 1px solid var(--hair); cursor: pointer; transition: background 120ms; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: #fafaf9; }
+  .row:focus-visible { outline-offset: -2px; }
+  .cell-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .cell-name .t { min-width: 0; }
+  .cell-name strong { display: block; font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }
+  .cell-name small { display: block; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell-muted { color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .cell-actions { display: flex; justify-content: flex-end; gap: 2px; opacity: 0.55; transition: opacity 120ms; }
+  .row:hover .cell-actions, .row:focus-within .cell-actions { opacity: 1; }
+  .skeleton { position: relative; overflow: hidden; background: var(--surface-2); border-radius: 6px; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent); animation: shimmer 1.4s infinite; }
+  .sk-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--hair); }
+
+  .page-head { padding: 44px 0 24px; }
+  .page-head h1 { font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: clamp(34px, 4.6vw, 48px); letter-spacing: -0.025em; line-height: 1.08; }
+  .page-head h1 em { font-style: italic; color: var(--teal); }
+  .page-head p { color: var(--ink-2); margin-top: 8px; font-size: 16px; max-width: 560px; }
+
+  /* ─── Drawer ─── */
+  .scrim { position: fixed; inset: 0; background: rgba(4, 22, 28, 0.45); backdrop-filter: blur(2px); z-index: 120; opacity: 0; pointer-events: none; transition: opacity 240ms; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 130; background: var(--surface); border-left: 1px solid var(--hair); box-shadow: -24px 0 60px rgba(4, 22, 28, 0.18); transform: translateX(100%); transition: transform 320ms var(--ease); display: flex; flex-direction: column; visibility: hidden; }
+  .drawer.open { transform: none; visibility: visible; }
+  .drawer-head { padding: 20px 20px 16px; border-bottom: 1px solid var(--hair); display: flex; gap: 14px; align-items: flex-start; }
+  .drawer-head h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; word-break: break-word; line-height: 1.3; }
+  .drawer-head .badge { margin-top: 8px; }
+  .drawer-body { padding: 20px; overflow-y: auto; flex: 1; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--hair); border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; margin-bottom: 24px; }
+  .meta-grid > div { background: var(--surface); padding: 12px 14px; min-width: 0; }
+  .meta-grid dt { font-size: 12px; color: var(--ink-3); }
+  .meta-grid dd { font-size: 14px; font-weight: 500; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .meta-grid .wide { grid-column: span 2; }
+  .meta-grid dd.mono { font-size: 12.5px; font-weight: 400; }
+  .text-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .text-head h3 { font-size: 13px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.05em; }
+  .codeblock { background: #0b1c23; color: #d8e4e8; border-radius: 12px; padding: 16px; font: 400 13px/1.7 'JetBrains Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 380px; overflow: auto; }
+  .codeblock mark.hit { background: rgba(62, 207, 142, 0.28); color: #eafff5; box-shadow: none; }
+  .drawer-foot { padding: 14px 20px; border-top: 1px solid var(--hair); display: flex; gap: 8px; justify-content: space-between; background: #fafaf9; }
+
+  /* ─── Command palette (Raycast) ─── */
+  .palette-wrap { position: fixed; inset: 0; z-index: 140; display: none; align-items: flex-start; justify-content: center; padding: 14vh 16px 16px; background: rgba(4, 22, 28, 0.55); backdrop-filter: blur(4px); }
+  .palette-wrap.open { display: flex; animation: fade 160ms ease-out; }
+  .palette { width: min(640px, 100%); background: #0b1c23; color: var(--on-night); border: 1px solid var(--night-line); border-radius: 16px; box-shadow: 0 40px 90px rgba(0,0,0,0.5); overflow: hidden; animation: pop 220ms var(--ease); }
+  .palette-input { display: flex; align-items: center; gap: 12px; padding: 0 18px; height: 58px; border-bottom: 1px solid var(--night-line); color: var(--on-night-2); }
+  .palette-input input { flex: 1; background: transparent; border: 0; outline: 0; font-size: 16px; color: var(--on-night); }
+  .palette-input input::placeholder { color: rgba(244, 247, 247, 0.4); }
+  .palette-list { list-style: none; max-height: 340px; overflow-y: auto; padding: 8px; }
+  .palette-group { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 500; color: rgba(244,247,247,0.45); text-transform: uppercase; letter-spacing: 0.06em; }
+  .p-item { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; cursor: pointer; }
+  .p-item[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); }
+  .p-item .ftile { width: 28px; height: 32px; font-size: 8.5px; border-radius: 6px; }
+  .p-item .ftile::after { display: none; }
+  .p-item .t { min-width: 0; flex: 1; }
+  .p-item strong { display: block; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-item small { display: block; font-size: 12.5px; color: rgba(244,247,247,0.55); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-item mark.hit { background: rgba(62, 207, 142, 0.25); color: #eafff5; box-shadow: none; }
+  .palette-foot { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--night-line); font-size: 12px; color: rgba(244,247,247,0.5); }
+  .palette-foot span { display: inline-flex; align-items: center; gap: 6px; }
+  .palette-empty { padding: 36px 16px; text-align: center; color: rgba(244,247,247,0.55); font-size: 14px; }
+
+  /* ─── Toasts ─── */
+  .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 200; display: grid; gap: 10px; }
+  .toast { display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px; padding: 12px 14px; background: var(--ink); color: #fff; border-radius: 12px; box-shadow: var(--shadow-3); font-size: 14px; animation: rise 260ms var(--ease); }
+  .toast.ok svg { color: var(--mint); } .toast.err svg { color: #ff8b97; }
+  .toast.out { opacity: 0; transform: translateY(8px); transition: 220ms; }
+
+  /* ─── Footer ─── */
+  .footer { margin-top: 96px; border-top: 1px solid var(--hair); padding: 28px 0 40px; color: var(--ink-3); font-size: 13px; }
+  .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .footer-stack { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .footer-stack span { padding: 3px 9px; border: 1px solid var(--hair-strong); border-radius: var(--r-pill); font-size: 12px; color: var(--ink-2); background: var(--surface); }
+
+  [data-page] { display: none; }
+  [data-page].active { display: block; animation: fade 260ms ease-out; }
+
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @keyframes shimmer { to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 960px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .thead, .row { grid-template-columns: minmax(0, 1fr) 96px 110px 92px; }
+    .col-type, .col-date { display: none; }
+    .nav-search { min-width: 0; }
+    .nav-search .grow { display: none; }
+    .nav-search .kbd:last-child { display: none; }
+  }
+  @media (max-width: 640px) {
+    .container { padding: 0 16px; }
+    .stats { padding: 0 16px; gap: 12px; }
+    .hero { padding: 52px 18px 96px; border-radius: 22px; }
+    .nav-links a { padding: 6px 8px; }
+    .nav-inner { gap: 10px; }
+    .brand span:last-child { display: none; }
+    .composer input { font-size: 16px; }
+    .composer-row .btn-label { display: none; }
+    .result { grid-template-columns: auto 1fr; }
+    .result-actions { grid-column: 1 / -1; justify-content: flex-end; }
+    .thead, .row { grid-template-columns: minmax(0, 1fr) 92px 70px; gap: 10px; }
+    .col-size { display: none; }
+    .section-head { flex-direction: column; align-items: flex-start; }
+    .toasts { left: 16px; right: 16px; } .toast { max-width: none; }
+    .stat-value { font-size: 28px; }
+  }
+</style>
 </head>
-<body data-page="home">
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="/" class="brand">DocSearch</a>
-      <nav class="nav">
-        <a href="/" class="nav-link active">Home</a>
-        <a href="/documents" class="nav-link">Documents</a>
-      </nav>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- ═════════ NAV ═════════ -->
+<header class="nav">
+  <div class="container nav-inner">
+    <a class="brand" href="#/" aria-label="DocSearch home">
+      <span class="brand-mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></span>
+      <span>DocSearch</span>
+    </a>
+    <nav aria-label="Primary">
+      <ul class="nav-links">
+        <li><a href="#/" data-route="home">Home</a></li>
+        <li><a href="#/documents" data-route="documents">Documents</a></li>
+      </ul>
+    </nav>
+    <span class="nav-spacer"></span>
+    <button class="nav-search" id="openPalette" type="button" aria-label="Open quick search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="grow">Quick search…</span>
+      <span class="kbd" id="modKey">Ctrl</span><span class="kbd">K</span>
+    </button>
+    <button class="btn btn-dark btn-sm" id="navUpload" type="button">Upload</button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ═════════ HOME ═════════ -->
+  <div data-page="home">
+    <div class="container">
+      <section class="hero on-dark" aria-labelledby="heroTitle">
+        <span class="eyebrow"><span class="dot"></span> Search inside every uploaded document</span>
+        <h1 id="heroTitle">Find the answer, <em>not the file.</em></h1>
+        <p class="hero-lead">Upload PDFs and text files. We extract the words, index them, and let you search across everything in a keystroke.</p>
+
+        <form class="composer" id="searchForm" role="search" autocomplete="off">
+          <div class="composer-row">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <label class="sr-only" for="q">Search document contents</label>
+            <input id="q" name="q" type="search" placeholder="Search document contents…" spellcheck="false" />
+            <span class="kbd" aria-hidden="true" title="Press / to focus">/</span>
+            <button class="btn btn-primary btn-lg" type="submit"><span class="btn-label">Search</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="composer-foot">
+            <span class="label">File type</span>
+            <button class="pill" type="button" data-type="all" aria-pressed="true">All</button>
+            <button class="pill" type="button" data-type="pdf" aria-pressed="false">PDF</button>
+            <button class="pill" type="button" data-type="txt" aria-pressed="false">TXT</button>
+            <span class="spacer"></span>
+            <span class="label" id="indexedLabel">Searching 0 indexed documents</span>
+          </div>
+        </form>
+        <div class="try" id="tryRow" aria-label="Suggested searches"><span>Try</span></div>
+      </section>
     </div>
-  </header>
 
-  <main class="container main-content">
-    <section class="stats-grid" aria-label="Document statistics">
-      <div class="stat-card">
-        <span class="stat-label">Total files</span>
-        <span class="stat-value" id="stat-total">0</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Indexed</span>
-        <span class="stat-value stat-success" id="stat-completed">0</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Failed</span>
-        <span class="stat-value stat-danger" id="stat-failed">0</span>
-      </div>
-    </section>
+    <div class="container">
+      <div class="stats" id="stats" aria-live="polite"></div>
+    </div>
 
-    <section class="card upload-card">
-      <form id="upload-form">
-        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload PDF or TXT document">
-          <p class="dropzone-title">Drag and drop documents here</p>
-          <p class="dropzone-subtitle">PDF and TXT | Maximum 5 MB</p>
-          <input type="file" id="file-input" name="file" accept=".pdf,.txt,application/pdf,text/plain" hidden>
-          <button type="button" id="browse-btn" class="btn btn-primary">Browse files</button>
+    <div class="container">
+      <section class="results" id="results" hidden aria-live="polite" aria-label="Search results"></section>
+
+      <section class="section" id="uploadSection" aria-labelledby="uploadH">
+        <div class="section-head">
+          <div>
+            <h2 id="uploadH">Add documents</h2>
+            <p>Files go to Amazon S3, text is extracted, then indexed in DynamoDB.</p>
+          </div>
         </div>
-      </form>
-      <div id="upload-status" class="status-banner hidden" role="status" aria-live="polite"></div>
-    </section>
+        <div class="card upload">
+          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop files here or press Enter to browse">
+            <div>
+              <div class="dz-ic" style="margin-inline:auto" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+              <h3>Drag and drop documents here</h3>
+              <p>PDF and TXT · up to 5 MB each</p>
+              <button class="btn btn-dark" type="button" id="browseBtn">Browse files</button>
+              <div class="pipeline" aria-hidden="true"><span>1 · Upload to S3</span><span>2 · Extract text</span><span>3 · Index in DynamoDB</span></div>
+            </div>
+            <input type="file" id="fileInput" accept=".pdf,.txt,application/pdf,text/plain" multiple hidden />
+          </div>
+          <ul class="queue" id="queue" aria-live="polite"></ul>
+        </div>
+      </section>
 
-    <section class="card search-card">
-      <form id="search-form" class="search-form">
-        <input
-          type="search"
-          id="search-input"
-          class="search-input"
-          placeholder="Search document contents..."
-          aria-label="Search document contents"
-          required
-        >
-        <button type="submit" id="search-btn" class="btn btn-primary">Search</button>
-        <button type="button" id="clear-search-btn" class="btn btn-secondary hidden">Clear</button>
-      </form>
-      <div id="search-results" class="search-results hidden"></div>
-    </section>
+      <section class="section" aria-labelledby="recentH">
+        <div class="section-head">
+          <div><h2 id="recentH">Recent documents</h2></div>
+          <a class="link" href="#/documents">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+        <div class="card" id="recentTable"></div>
+      </section>
+    </div>
+  </div>
 
-    <section class="card">
-      <div class="section-header">
-        <h2>Recent documents</h2>
-        <a href="/documents" class="text-link">View all</a>
+  <!-- ═════════ DOCUMENTS ═════════ -->
+  <div data-page="documents">
+    <div class="container">
+      <div class="page-head">
+        <h1>Your <em>documents.</em></h1>
+        <p>Every file you've uploaded, with its indexing status. Select a row to inspect the extracted text.</p>
       </div>
-      <div id="recent-documents-list" class="doc-list">
-        <p class="muted">Loading documents...</p>
+      <div class="card" style="overflow:hidden">
+        <div class="toolbar">
+          <label class="filter-input">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">Filter by file name</span>
+            <input id="tableFilter" type="search" placeholder="Filter by name…" />
+          </label>
+          <div style="display:flex;gap:6px" role="group" aria-label="File type">
+            <button class="pill outline" type="button" data-ttype="all" aria-pressed="true">All</button>
+            <button class="pill outline" type="button" data-ttype="pdf" aria-pressed="false">PDF</button>
+            <button class="pill outline" type="button" data-ttype="txt" aria-pressed="false">TXT</button>
+          </div>
+          <label class="sr-only" for="sortSel">Sort</label>
+          <select class="select" id="sortSel">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+            <option value="size">Largest first</option>
+          </select>
+          <span class="count" id="tableCount"></span>
+        </div>
+        <div id="fullTable"></div>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
+</main>
 
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<footer class="footer">
+  <div class="container footer-inner">
+    <span>© 2026 DocSearch · Upload, extract, search.</span>
+    <span class="footer-stack"><span>Amazon S3</span><span>DynamoDB</span><span>EC2</span><span>IAM</span></span>
+  </div>
+</footer>
+
+<!-- Drawer -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true"></aside>
+
+<!-- Palette -->
+<div class="palette-wrap on-dark" id="paletteWrap">
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Quick search">
+    <div class="palette-input">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="paletteInput" type="text" placeholder="Search documents by name or content…" autocomplete="off" spellcheck="false" aria-label="Quick search" />
+      <span class="kbd">Esc</span>
+    </div>
+    <ul class="palette-list" id="paletteList" role="listbox"></ul>
+    <div class="palette-foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> navigate</span><span><span class="kbd">↵</span> open</span><span style="margin-left:auto">DocSearch</span></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+const CONFIG = {
+  USE_MOCK: false,
+  API_BASE: '',
+  endpoints: {
+    list:     '/api/documents',
+    detail:   id => `/api/documents/${encodeURIComponent(id)}`,
+    upload:   '/api/upload',
+    search:   '/api/search',
+    remove:   id => `/api/documents/${encodeURIComponent(id)}`,
+    download: id => `/api/documents/${encodeURIComponent(id)}/download`
+  },
+  maxBytes: 5 * 1024 * 1024,
+  allowed: ['pdf', 'txt'],
+  suggestions: ['cloud', 'aws', 'security', 'python']
+};
+
+/* ─── Helpers ─── */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const extOf = n => (String(n).split('.').pop() || '').toLowerCase();
+const fmtSize = b => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(b < 10240 ? 1 : 0)} KB` : `${(b / 1048576).toFixed(2)} MB`;
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const dtf = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+function ago(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '—';
+  const s = (d - Date.now()) / 1000, a = Math.abs(s);
+  if (a < 45) return 'just now';
+  if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+  if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
+  if (a < 2592000) return rtf.format(Math.round(s / 86400), 'day');
+  return dtf.format(d);
+}
+const termsOf = q => [...new Set(String(q).toLowerCase().split(/[^\p{L}\p{N}_-]+/u).filter(t => t.length > 1))];
+function highlight(text, terms) {
+  const safe = esc(text);
+  if (!terms.length) return safe;
+  const re = new RegExp(`(${terms.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return safe.replace(re, '<mark class="hit">$1</mark>');
+}
+const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  download: '<path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/>',
+  trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/><path d="M9 7V4h6v3"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+const tile = name => { const e = extOf(name) === 'pdf' ? 'pdf' : 'txt'; return `<span class="ftile ${e}" aria-hidden="true">${e.toUpperCase()}</span>`; };
+const badge = s => `<span class="badge ${esc(s)}">${{ indexed: 'Indexed', processing: 'Processing', failed: 'Failed' }[s] || esc(s)}</span>`;
+
+function toast(msg, kind = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `${ic(kind === 'err' ? 'alert' : 'check', 18)}<span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 240); }, 3600);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DATA LAYER
+   ═══════════════════════════════════════════════════════════ */
+function normalizeDoc(d) {
+  const name = d.filename ?? d.name ?? d.file_name ?? 'untitled';
+  const raw = String(d.status ?? 'indexed').toLowerCase();
+  const status = ['completed', 'success', 'done', 'ready'].includes(raw) ? 'indexed' : ['error', 'failure'].includes(raw) ? 'failed' : ['pending', 'uploading', 'extracting', 'queued'].includes(raw) ? 'processing' : raw;
+  const text = d.text ?? d.extracted_text ?? d.content ?? '';
+  return {
+    id: String(d.id ?? d.doc_id ?? d.document_id ?? d.file_id ?? name),
+    name, type: extOf(name) === 'pdf' ? 'pdf' : 'txt',
+    size: Number(d.size ?? d.file_size ?? 0),
+    uploadedAt: d.uploaded_at ?? d.upload_timestamp ?? d.timestamp ?? d.createdAt ?? new Date().toISOString(),
+    status, s3Key: d.s3_key ?? d.key ?? `uploads/${name}`, text,
+    errorMessage: d.error_message ?? '',
+    snippet: d.snippet ?? '', score: d.score, matched: d.matched_terms ?? null
+  };
+}
+const unwrap = (j, keys) => Array.isArray(j) ? j : (keys.map(k => j?.[k]).find(Array.isArray) ?? []);
+const url = p => (CONFIG.API_BASE || '') + p;
+
+function makeSnippet(text, terms) {
+  if (!text) return '';
+  const low = text.toLowerCase();
+  const idx = Math.min(...terms.map(t => low.indexOf(t)).filter(i => i >= 0), Infinity);
+  if (!isFinite(idx)) return text.slice(0, 180);
+  const start = Math.max(0, idx - 70), end = Math.min(text.length, idx + 170);
+  return (start > 0 ? '…' : '') + text.slice(start, end).replace(/\s+/g, ' ').trim() + (end < text.length ? '…' : '');
+}
+
+const api = {
+  async list() {
+    const r = await fetch(url(CONFIG.endpoints.list));
+    if (!r.ok) throw new Error('Could not load documents');
+    return unwrap(await r.json(), ['documents', 'items', 'files']).map(normalizeDoc);
+  },
+  async detail(id) {
+    const r = await fetch(url(CONFIG.endpoints.detail(id)));
+    if (!r.ok) throw new Error('Could not load document details');
+    return normalizeDoc(await r.json());
+  },
+  async search(q, type) {
+    const u = new URL(url(CONFIG.endpoints.search), location.href);
+    u.searchParams.set('q', q); if (type !== 'all') u.searchParams.set('type', type);
+    const r = await fetch(u);
+    if (!r.ok) {
+      let m = 'Search failed';
+      try { m = (await r.json()).error || m; } catch {}
+      throw new Error(m);
+    }
+    return unwrap(await r.json(), ['results', 'documents', 'matches', 'items']).map(normalizeDoc);
+  },
+  upload(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest(), fd = new FormData();
+      fd.append('file', file);
+      xhr.open('POST', url(CONFIG.endpoints.upload));
+      xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total * 100, e.loaded === e.total ? 'extract' : 'upload');
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
+          resolve(normalizeDoc({ filename: file.name, size: file.size, ...(j.document ?? j) }));
+        } else { let m = 'Upload failed'; try { m = JSON.parse(xhr.responseText).error || m; } catch {} reject(new Error(m)); }
+      };
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(fd);
+    });
+  },
+  async remove(doc) {
+    const r = await fetch(url(CONFIG.endpoints.remove(doc.id)), { method: 'DELETE' });
+    if (!r.ok) {
+      let m = 'Delete failed';
+      try { m = (await r.json()).error || m; } catch {}
+      throw new Error(m);
+    }
+  },
+  download(doc) {
+    window.open(url(CONFIG.endpoints.download(doc.id)), '_blank', 'noopener');
+  }
+};
+
+/* ═══════════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════════ */
+const state = { docs: [], loading: true, query: '', type: 'all', results: null, tFilter: '', tType: 'all', sort: 'newest', openId: null, lastFocus: null };
+
+/* ─── Stats ─── */
+function renderStats() {
+  const d = state.docs, total = d.length;
+  const by = s => d.filter(x => x.status === s).length;
+  const idx = by('indexed'), proc = by('processing'), fail = by('failed');
+  const bytes = d.reduce((n, x) => n + x.size, 0);
+  const pct = total ? Math.round(idx / total * 100) : 0;
+  const card = (label, val, sub, icon, cls, meter) => `
+    <div class="stat">
+      <div class="stat-label"><span>${label}</span><span class="stat-ic ${cls}">${ic(icon, 15)}</span></div>
+      <div class="stat-value" data-count="${val}">${state.loading ? '–' : val}</div>
+      <div class="stat-sub">${sub}</div>${meter ? `<div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ''}
+    </div>`;
+  $('#stats').innerHTML =
+    card('Total files', total, state.loading ? 'Loading…' : `${fmtSize(bytes)} stored in S3`, 'file', 'neutral') +
+    card('Indexed', idx, `${pct}% searchable`, 'check', 'ok', true) +
+    card('Processing', proc, proc ? 'Extracting text…' : 'Queue is clear', 'clock', 'warn') +
+    card('Failed', fail, fail ? 'Needs attention' : 'No errors', 'alert', fail ? 'err' : 'neutral');
+  $('#indexedLabel').textContent = `Searching ${idx} indexed document${idx === 1 ? '' : 's'}`;
+  if (!state.loading && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $$('.stat-value').forEach(el => { const to = +el.dataset.count, t0 = performance.now(); const tick = t => { const k = Math.min(1, (t - t0) / 600); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  }
+}
+
+/* ─── Table ─── */
+const skeletonRows = n => Array.from({ length: n }, () => `<div class="sk-row"><div class="skeleton" style="width:38px;height:44px"></div><div style="flex:1;display:grid;gap:8px"><div class="skeleton" style="height:12px;width:45%"></div><div class="skeleton" style="height:10px;width:25%"></div></div><div class="skeleton" style="height:22px;width:80px;border-radius:99px"></div></div>`).join('');
+function rowHTML(d) {
+  return `<div class="row" role="row" tabindex="0" data-id="${esc(d.id)}" aria-label="${esc(d.name)}, ${d.status}">
+    <div class="cell-name">${tile(d.name)}<div class="t"><strong title="${esc(d.name)}">${esc(d.name)}</strong><small class="mono">${esc(d.s3Key)}</small></div></div>
+    <div class="cell-muted col-type">${d.type.toUpperCase()}</div>
+    <div class="cell-muted col-size">${fmtSize(d.size)}</div>
+    <div class="cell-muted col-date" title="${esc(dtf.format(new Date(d.uploadedAt)))}">${esc(ago(d.uploadedAt))}</div>
+    <div>${badge(d.status)}</div>
+    <div class="cell-actions">
+      <button class="btn btn-ghost btn-icon" data-act="view" aria-label="View ${esc(d.name)}" title="View">${ic('eye')}</button>
+      <button class="btn btn-ghost btn-icon" data-act="download" aria-label="Download ${esc(d.name)}" title="Download">${ic('download')}</button>
+    </div></div>`;
+}
+const headHTML = `<div class="thead" role="row"><div>Name</div><div class="col-type">Type</div><div class="col-size">Size</div><div class="col-date">Uploaded</div><div>Status</div><div></div></div>`;
+function renderTables() {
+  const recent = $('#recentTable'), full = $('#fullTable');
+  if (state.loading) { recent.innerHTML = full.innerHTML = skeletonRows(4); return; }
+  const sorted = [...state.docs].sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt));
+  recent.innerHTML = sorted.length ? headHTML + sorted.slice(0, 5).map(rowHTML).join('') : emptyLibrary();
+  let list = [...state.docs];
+  if (state.tType !== 'all') list = list.filter(d => d.type === state.tType);
+  if (state.tFilter) list = list.filter(d => d.name.toLowerCase().includes(state.tFilter.toLowerCase()));
+  const sorts = { newest: (a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt), oldest: (a, b) => new Date(a.uploadedAt) - new Date(b.uploadedAt), name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size };
+  list.sort(sorts[state.sort]);
+  $('#tableCount').textContent = `${list.length} of ${state.docs.length} file${state.docs.length === 1 ? '' : 's'}`;
+  full.innerHTML = list.length ? headHTML + list.map(rowHTML).join('') : (state.docs.length ? `<div class="empty" style="border:0"><div class="ic">${ic('search', 22)}</div><h3>No files match your filter</h3><p>Try a different name or clear the type filter.</p></div>` : emptyLibrary());
+}
+const emptyLibrary = () => `<div class="empty" style="border:0"><div class="ic">${ic('file', 22)}</div><h3>No documents yet</h3><p>Upload your first PDF or text file to start searching its contents.</p><button class="btn btn-primary" data-goto-upload>Upload a document</button></div>`;
+
+/* ─── Search ─── */
+let searchSeq = 0;
+async function runSearch(q, { scroll = false } = {}) {
+  state.query = q.trim();
+  const box = $('#results');
+  if (!state.query) { state.results = null; box.hidden = true; box.innerHTML = ''; return; }
+  const seq = ++searchSeq, t0 = performance.now();
+  box.hidden = false;
+  box.innerHTML = `<div class="results-head"><div><h2>Searching…</h2></div></div><div class="result-list">${skeletonRows(2).replace(/sk-row/g, 'sk-row card')}</div>`;
+  if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    const res = await api.search(state.query, state.type);
+    if (seq !== searchSeq) return;
+    state.results = res; renderResults(Math.round(performance.now() - t0));
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    box.innerHTML = `<div class="empty"><div class="ic">${ic('alert', 22)}</div><h3>Search is unavailable</h3><p>${esc(e.message)}. Check that the API is reachable and try again.</p><button class="btn btn-dark" id="retrySearch">Try again</button></div>`;
+  }
+}
+function renderResults(ms) {
+  const box = $('#results'), terms = termsOf(state.query), res = state.results || [];
+  const typeNote = state.type === 'all' ? '' : ` in ${state.type.toUpperCase()} files`;
+  if (!res.length) {
+    box.innerHTML = `<div class="empty">
+      <div class="ic">${ic('search', 22)}</div>
+      <h3>No documents match “${esc(state.query)}”</h3>
+      <p>No matching documents found.</p>
+      <ul><li>Check the spelling or try a shorter keyword</li><li>All keywords in your query must appear in a document (AND search)</li>${state.type !== 'all' ? '<li>Switch the file type back to All</li>' : ''}</ul>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-outline" id="clearSearch">Clear search</button><a class="btn btn-dark" href="#/documents">Browse all documents</a></div></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="results-head">
+      <div><h2>${res.length} document${res.length === 1 ? '' : 's'} matched <mark>“${esc(state.query)}”</mark></h2><p class="meta">Found in ${ms} ms${esc(typeNote)} · case-insensitive AND match</p></div>
+      <button class="btn btn-outline btn-sm" id="clearSearch">${ic('x', 14)} Clear</button></div>
+    <div class="result-list">${res.map((d, i) => {
+      const matched = d.matched ?? terms;
+      const snip = d.snippet || makeSnippet(d.text, terms);
+      return `<article class="result" data-id="${esc(d.id)}" style="animation-delay:${i * 50}ms" tabindex="0" aria-label="Open ${esc(d.name)}">
+        ${tile(d.name)}
+        <div style="min-width:0">
+          <div class="result-title"><h3>${highlight(d.name, terms)}</h3>${badge(d.status)}</div>
+          <div class="result-meta"><span>${fmtSize(d.size)}</span><span>Uploaded ${esc(ago(d.uploadedAt))}</span></div>
+          ${snip ? `<p class="snippet">${highlight(snip, terms)}</p>` : ''}
+          ${matched.length ? `<div class="terms">${matched.map(t => `<span class="term"><b>✓</b> ${esc(t)}</span>`).join('')}</div>` : ''}
+        </div>
+        <div class="result-actions"><button class="btn btn-outline btn-sm" data-act="view">Open ${ic('arrow', 14)}</button><button class="btn btn-ghost btn-icon" data-act="download" aria-label="Download ${esc(d.name)}">${ic('download')}</button></div>
+      </article>`; }).join('')}</div>`;
+}
+
+/* ─── Drawer ─── */
+const findDoc = id => state.docs.find(d => d.id === id) || (state.results || []).find(d => d.id === id);
+function renderDrawerContent(d, loadingText = false) {
+  const terms = termsOf(state.query);
+  const words = d.text ? d.text.trim().split(/\s+/).length : 0;
+  const dr = $('#drawer');
+  dr.innerHTML = `
+    <div class="drawer-head">${tile(d.name)}
+      <div style="flex:1;min-width:0"><h2 id="drawerTitle">${esc(d.name)}</h2>${badge(d.status)}</div>
+      <button class="btn btn-ghost btn-icon" id="closeDrawer" aria-label="Close details">${ic('x', 18)}</button></div>
+    <div class="drawer-body">
+      <dl class="meta-grid">
+        <div><dt>File size</dt><dd>${fmtSize(d.size)}</dd></div>
+        <div><dt>Type</dt><dd>${d.type === 'pdf' ? 'PDF document' : 'Plain text'}</dd></div>
+        <div><dt>Uploaded</dt><dd title="${esc(dtf.format(new Date(d.uploadedAt)))}">${esc(dtf.format(new Date(d.uploadedAt)))}</dd></div>
+        <div><dt>Extracted</dt><dd>${loadingText ? 'Loading…' : `${words.toLocaleString()} words · ${(d.text || '').length.toLocaleString()} chars`}</dd></div>
+        <div class="wide"><dt>S3 object key</dt><dd class="mono" title="${esc(d.s3Key)}">${esc(d.s3Key)}</dd></div>
+      </dl>
+      ${d.errorMessage ? `<div style="margin-bottom:16px;padding:10px 12px;border-radius:10px;background:var(--err-bg);color:var(--err);font-size:13px">${esc(d.errorMessage)}</div>` : ''}
+      <div class="text-head"><h3>Extracted text</h3><button class="btn btn-ghost btn-sm" id="copyText">${ic('copy', 14)} Copy</button></div>
+      <div class="codeblock" tabindex="0" aria-label="Extracted text">${loadingText ? '<span style="opacity:.6">Loading extracted text…</span>' : (d.text ? highlight(d.text.slice(0, 8000), terms) + (d.text.length > 8000 ? '\n\n… truncated preview' : '') : '<span style="opacity:.6">No extracted text is available for this document.</span>')}</div>
+    </div>
+    <div class="drawer-foot"><button class="btn btn-danger btn-sm" id="deleteDoc">${ic('trash', 14)} Delete</button><button class="btn btn-primary btn-sm" id="dlDoc">${ic('download', 14)} Download</button></div>`;
+}
+async function openDrawer(id, trigger) {
+  const d = findDoc(id); if (!d) return;
+  state.openId = id; state.lastFocus = trigger || document.activeElement;
+  const needsFetch = !d.text && d.status === 'indexed';
+  renderDrawerContent(d, needsFetch);
+  const dr = $('#drawer');
+  dr.classList.add('open'); dr.setAttribute('aria-hidden', 'false'); $('#scrim').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('#closeDrawer')?.focus(), 60);
+  if (needsFetch) {
+    try {
+      const full = await api.detail(id);
+      d.text = full.text;
+      d.errorMessage = full.errorMessage;
+      if (state.openId === id) renderDrawerContent(d, false);
+    } catch {
+      if (state.openId === id) renderDrawerContent(d, false);
+    }
+  }
+}
+function closeDrawer() {
+  $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#scrim').classList.remove('open');
+  document.body.style.overflow = ''; state.openId = null;
+  state.lastFocus?.focus?.();
+}
+
+/* ─── Command palette ─── */
+let pSel = 0, pItems = [];
+const pLoad = debounce(async q => {
+  const list = $('#paletteList');
+  const terms = termsOf(q);
+  if (!q.trim()) {
+    pItems = [...state.docs].sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt)).slice(0, 6);
+  } else {
+    try { pItems = await api.search(q, 'all'); } catch { pItems = []; }
+    if ($('#paletteInput').value !== q) return;
+  }
+  pSel = 0;
+  if (!pItems.length) { list.innerHTML = `<li class="palette-empty">No documents match “${esc(q)}”</li>`; return; }
+  list.innerHTML = `<li class="palette-group" role="presentation">${q.trim() ? 'Matching documents' : 'Recent documents'}</li>` +
+    pItems.map((d, i) => `<li class="p-item" role="option" id="po${i}" data-i="${i}" aria-selected="${i === 0}">${tile(d.name)}<div class="t"><strong>${highlight(d.name, terms)}</strong><small>${d.snippet ? highlight(d.snippet, terms) : esc(fmtSize(d.size) + ' · ' + ago(d.uploadedAt))}</small></div><span class="kbd">↵</span></li>`).join('');
+}, 120);
+function openPalette() {
+  $('#paletteWrap').classList.add('open'); state.lastFocus = document.activeElement;
+  const i = $('#paletteInput'); i.value = ''; i.focus(); pLoad(''); document.body.style.overflow = 'hidden';
+}
+function closePalette() { $('#paletteWrap').classList.remove('open'); document.body.style.overflow = $('#drawer').classList.contains('open') ? 'hidden' : ''; state.lastFocus?.focus?.(); }
+function pMove(d) { if (!pItems.length) return; pSel = (pSel + d + pItems.length) % pItems.length; $$('.p-item').forEach((el, i) => el.setAttribute('aria-selected', i === pSel)); $(`#po${pSel}`)?.scrollIntoView({ block: 'nearest' }); }
+function pOpen(i = pSel) { const d = pItems[i]; if (!d) return; $('#paletteWrap').classList.remove('open'); document.body.style.overflow = ''; if (!findDoc(d.id)) state.docs.push(d); openDrawer(d.id, $('#openPalette')); }
+
+/* ─── Upload ─── */
+let uid = 0;
+function queueItem(file) {
+  const id = ++uid, li = document.createElement('li');
+  li.className = 'q-item'; li.id = 'q' + id;
+  li.innerHTML = `${tile(file.name)}<div style="min-width:0"><div class="q-name">${esc(file.name)}</div><div class="q-meta"><span>${fmtSize(file.size)}</span><span class="q-state">Waiting…</span><span class="q-steps" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="q-bar" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div><button class="btn btn-ghost btn-icon" aria-label="Dismiss" data-dismiss>${ic('x', 16)}</button>`;
+  $('#queue').prepend(li); return li;
+}
+function setStage(li, stage, pct, text) {
+  const steps = $$('.q-steps i', li), n = { upload: 0, extract: 1, index: 2, done: 3 }[stage];
+  steps.forEach((s, i) => { s.className = i < n ? 'on' : i === n ? 'now' : ''; });
+  if (pct != null) { $('.q-bar > i', li).style.width = pct + '%'; $('.q-bar', li).setAttribute('aria-valuenow', Math.round(pct)); }
+  $('.q-state', li).textContent = text;
+}
+async function handleFiles(files) {
+  for (const file of files) {
+    const li = queueItem(file), ext = extOf(file.name);
+    const fail = msg => { li.classList.add('fail'); setStage(li, 'upload', 100, msg); $('.q-state', li).style.color = 'var(--err)'; toast(`${file.name}: ${msg}`, 'err'); };
+    if (!CONFIG.allowed.includes(ext)) { fail('Only PDF and TXT files are supported'); continue; }
+    if (file.size > CONFIG.maxBytes) { fail('Larger than the 5 MB limit'); continue; }
+    if (file.size === 0) { fail('This file is empty'); continue; }
+    setStage(li, 'upload', 0, 'Uploading to S3…');
+    try {
+      const doc = await api.upload(file, (p, stage) => {
+        if (stage === 'upload') setStage(li, 'upload', p * 0.6, `Uploading to S3… ${Math.round(p)}%`);
+        else if (stage === 'extract') setStage(li, 'extract', 70, 'Extracting text…');
+        else setStage(li, 'index', 90, 'Indexing in DynamoDB…');
+      });
+      li.classList.add('done'); setStage(li, 'done', 100, 'Indexed and searchable');
+      $('.q-state', li).style.color = 'var(--ok)';
+      toast(`${file.name} is indexed and searchable`);
+      state.docs = await api.list().catch(() => [doc, ...state.docs]);
+      renderStats(); renderTables();
+      if (state.query) runSearch(state.query);
+    } catch (e) {
+      fail(e.message || 'Upload failed');
+      state.docs = await api.list().catch(() => state.docs);
+      renderStats(); renderTables();
+    }
+  }
+}
+
+/* ─── Routing ─── */
+function route() {
+  const page = location.hash.startsWith('#/documents') ? 'documents' : 'home';
+  $$('[data-page]').forEach(p => p.classList.toggle('active', p.dataset.page === page));
+  $$('[data-route]').forEach(a => a.removeAttribute('aria-current'));
+  $$('[data-route]').forEach(a => { if (a.dataset.route === page) a.setAttribute('aria-current', 'page'); });
+  document.title = page === 'documents' ? 'Documents — DocSearch' : 'DocSearch — Find anything inside your documents';
+  window.scrollTo({ top: 0 });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   EVENTS
+   ═══════════════════════════════════════════════════════════ */
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+$('#modKey').textContent = isMac ? '⌘' : 'Ctrl';
+
+$('#searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch($('#q').value, { scroll: true }); });
+const liveSearch = debounce(v => { if (v.trim().length >= 3 || !v.trim()) runSearch(v); }, 420);
+$('#q').addEventListener('input', e => liveSearch(e.target.value));
+$$('[data-type]').forEach(b => b.addEventListener('click', () => {
+  state.type = b.dataset.type; $$('[data-type]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (state.query) runSearch(state.query);
+}));
+$('#tryRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#q').value = b.textContent; runSearch(b.textContent, { scroll: true }); });
+CONFIG.suggestions.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; $('#tryRow').appendChild(b); });
+
+$('#results').addEventListener('click', e => {
+  if (e.target.closest('#clearSearch')) { $('#q').value = ''; runSearch(''); $('#q').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (e.target.closest('#retrySearch')) { runSearch(state.query); return; }
+  const card = e.target.closest('.result'); if (!card) return;
+  const d = findDoc(card.dataset.id);
+  if (e.target.closest('[data-act="download"]')) { api.download(d); return; }
+  openDrawer(card.dataset.id, card);
+});
+$('#results').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('result')) openDrawer(e.target.dataset.id, e.target); });
+
+function tableClick(e) {
+  if (e.target.closest('[data-goto-upload]')) { location.hash = '#/'; setTimeout(() => $('#uploadSection').scrollIntoView({ behavior: 'smooth' }), 60); return; }
+  const row = e.target.closest('.row'); if (!row) return;
+  const d = findDoc(row.dataset.id);
+  if (e.target.closest('[data-act="download"]')) { api.download(d); return; }
+  openDrawer(row.dataset.id, row);
+}
+['#recentTable', '#fullTable'].forEach(s => { $(s).addEventListener('click', tableClick); $(s).addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('row')) openDrawer(e.target.dataset.id, e.target); }); });
+$('#tableFilter').addEventListener('input', e => { state.tFilter = e.target.value; renderTables(); });
+$('#sortSel').addEventListener('change', e => { state.sort = e.target.value; renderTables(); });
+$$('[data-ttype]').forEach(b => b.addEventListener('click', () => { state.tType = b.dataset.ttype; $$('[data-ttype]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderTables(); }));
+
+/* Drawer actions */
+$('#scrim').addEventListener('click', closeDrawer);
+$('#drawer').addEventListener('click', async e => {
+  const d = findDoc(state.openId);
+  if (e.target.closest('#closeDrawer')) return closeDrawer();
+  if (e.target.closest('#dlDoc')) return api.download(d);
+  if (e.target.closest('#copyText')) { try { await navigator.clipboard.writeText(d.text || ''); toast('Extracted text copied'); } catch { toast('Could not copy text', 'err'); } return; }
+  const del = e.target.closest('#deleteDoc');
+  if (del) {
+    if (!del.classList.contains('armed')) { del.classList.add('armed'); del.innerHTML = 'Click again to confirm'; setTimeout(() => { if (del.isConnected) { del.classList.remove('armed'); del.innerHTML = `${ic('trash', 14)} Delete`; } }, 3000); return; }
+    try { await api.remove(d); state.docs = state.docs.filter(x => x.id !== d.id); if (state.results) state.results = state.results.filter(x => x.id !== d.id); state.lastFocus = null; closeDrawer(); renderStats(); renderTables(); if (state.query) renderResults(0); toast(`${d.name} deleted`); }
+    catch (err) { toast(err.message, 'err'); }
+  }
+});
+
+/* Upload */
+const dz = $('#dropzone'), fi = $('#fileInput');
+const pick = () => fi.click();
+$('#browseBtn').addEventListener('click', e => { e.stopPropagation(); pick(); });
+$('#navUpload').addEventListener('click', () => { if (location.hash.startsWith('#/documents')) location.hash = '#/'; setTimeout(() => { $('#uploadSection').scrollIntoView({ behavior: 'smooth', block: 'center' }); dz.focus({ preventScroll: true }); }, 80); });
+dz.addEventListener('click', pick);
+dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+fi.addEventListener('change', () => { handleFiles([...fi.files]); fi.value = ''; });
+['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('is-over'); }));
+['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); if (ev === 'dragleave' && dz.contains(e.relatedTarget)) return; dz.classList.remove('is-over'); }));
+dz.addEventListener('drop', e => handleFiles([...e.dataTransfer.files]));
+window.addEventListener('dragover', e => e.preventDefault()); window.addEventListener('drop', e => e.preventDefault());
+$('#queue').addEventListener('click', e => { const b = e.target.closest('[data-dismiss]'); if (b) b.closest('.q-item').remove(); });
+
+/* Palette */
+$('#openPalette').addEventListener('click', openPalette);
+$('#paletteWrap').addEventListener('mousedown', e => { if (e.target.id === 'paletteWrap') closePalette(); });
+$('#paletteInput').addEventListener('input', e => pLoad(e.target.value));
+$('#paletteList').addEventListener('click', e => { const i = e.target.closest('.p-item'); if (i) pOpen(+i.dataset.i); });
+$('#paletteList').addEventListener('mousemove', e => { const i = e.target.closest('.p-item'); if (i && +i.dataset.i !== pSel) { pSel = +i.dataset.i; $$('.p-item').forEach((el, k) => el.setAttribute('aria-selected', k === pSel)); } });
+
+/* Global keys + focus trap */
+document.addEventListener('keydown', e => {
+  const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#paletteWrap').classList.contains('open') ? closePalette() : openPalette(); return; }
+  if (e.key === '/' && !inField && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!location.hash.startsWith('#/documents')) { $('#q').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else { $('#tableFilter').focus(); } return; }
+  const palOpen = $('#paletteWrap').classList.contains('open');
+  if (e.key === 'Escape') { if (palOpen) closePalette(); else if (state.openId) closeDrawer(); return; }
+  if (palOpen) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); pMove(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); pMove(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); pOpen(); }
+    else if (e.key === 'Tab') e.preventDefault();
+    return;
+  }
+  if (e.key === 'Tab' && state.openId) {
+    const f = $$('button, [href], input, [tabindex="0"]', $('#drawer')).filter(el => !el.disabled);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
+window.addEventListener('hashchange', route);
+
+/* ─── Boot ─── */
+route(); renderStats(); renderTables();
+api.list().then(docs => { state.docs = docs; state.loading = false; renderStats(); renderTables(); })
+  .catch(err => { state.loading = false; renderStats(); $('#recentTable').innerHTML = $('#fullTable').innerHTML = `<div class="empty" style="border:0"><div class="ic">${ic('alert', 22)}</div><h3>Couldn't load documents</h3><p>${esc(err.message)}.</p><button class="btn btn-dark" onclick="location.reload()">Reload</button></div>`; });
+})();
+</script>
 </body>
 </html>

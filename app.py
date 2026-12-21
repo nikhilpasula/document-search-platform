@@ -11,6 +11,7 @@ from config import Config
 from services.dynamodb_service import (
     DynamoDBServiceError,
     create_document,
+    delete_document_record,
     get_document,
     list_documents,
     update_document,
@@ -224,14 +225,34 @@ def create_app() -> Flask:
     @app.get("/api/search")
     def api_search():
         query = request.args.get("q", "")
+        file_type = request.args.get("type", "")
         try:
-            results = search_documents(query)
+            results = search_documents(query, file_type=file_type)
             return jsonify(results), 200
         except ValidationError as exc:
             return jsonify({"error": exc.message}), exc.status_code
         except DynamoDBServiceError:
             logger.exception("Search failed due to DynamoDB error")
             return jsonify({"error": "Search service is temporarily unavailable."}), 503
+
+    @app.delete("/api/documents/<document_id>")
+    def api_delete_document(document_id: str):
+        try:
+            doc = get_document(document_id)
+            if not doc:
+                return jsonify({"error": "Document not found."}), 404
+            s3_key = doc.get("s3_key")
+            delete_document_record(document_id)
+            if s3_key:
+                try:
+                    delete_document(s3_key)
+                except S3ServiceError:
+                    logger.warning("Failed to delete S3 object %s during document removal", s3_key)
+            return jsonify({"success": True, "document_id": document_id}), 200
+        except DynamoDBServiceError as exc:
+            msg = str(exc)
+            status = 403 if "Permission denied" in msg else 503
+            return jsonify({"error": msg if status == 403 else "Unable to delete document."}), status
 
     @app.get("/api/documents/<document_id>/download")
     def api_download_document(document_id: str):

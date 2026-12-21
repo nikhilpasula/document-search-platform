@@ -93,3 +93,19 @@ def list_documents(status_filter: Optional[str] = None) -> List[Dict[str, Any]]:
     # Sort newest uploads first
     items.sort(key=lambda item: item.get("uploaded_at", ""), reverse=True)
     return items
+
+
+def delete_document_record(document_id: str) -> None:
+    """Delete a document record from DynamoDB by document_id."""
+    table = _get_table()
+    try:
+        table.delete_item(Key={"document_id": document_id})
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code == "AccessDeniedException":
+            raise DynamoDBServiceError(
+                "Permission denied: add dynamodb:DeleteItem to DocumentSearchAppPolicy to delete records."
+            ) from exc
+        raise DynamoDBServiceError(f"Failed to delete document '{document_id}': {exc}") from exc
+    except BotoCoreError as exc:
+        raise DynamoDBServiceError(f"Failed to delete document '{document_id}': {exc}") from exc

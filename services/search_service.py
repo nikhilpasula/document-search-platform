@@ -50,13 +50,16 @@ def generate_snippet(text: str, keywords: List[str], window: int = 160) -> str:
     return f"{prefix}{text[start:end].strip()}{suffix}"
 
 
-def search_documents(query: str) -> Dict[str, Any]:
+def search_documents(query: str, file_type: str = "") -> Dict[str, Any]:
     """Search COMPLETED documents in DynamoDB for all query keywords."""
     keywords = parse_keywords(query)
     completed_docs = list_documents(status_filter="COMPLETED")
+    normalized_type = (file_type or "").strip().lower()
 
     matches: List[Dict[str, Any]] = []
     for doc in completed_docs:
+        if normalized_type in {"pdf", "txt"} and doc.get("file_type", "").lower() != normalized_type:
+            continue
         searchable = doc.get("searchable_text", "")
         if match_keywords(searchable, keywords):
             preview_source = doc.get("extracted_text", "")
