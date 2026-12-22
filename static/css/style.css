@@ -53,10 +53,6 @@
   .container { max-width: var(--container); margin: 0 auto; padding: 0 24px; }
   .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
 
-  /* ─── Safety Banner ─── */
-  .safety-bar { background: #072129; color: rgba(244, 247, 247, 0.82); font-size: 12.5px; padding: 7px 16px; text-align: center; border-bottom: 1px solid rgba(62, 207, 142, 0.2); }
-  .safety-bar strong { color: var(--mint); font-weight: 600; }
-
   /* ─── Buttons & Inputs ─── */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; white-space: nowrap; transition: transform 160ms var(--ease), background 160ms, border-color 160ms, color 160ms; }
   .btn:active { transform: scale(0.97); }
