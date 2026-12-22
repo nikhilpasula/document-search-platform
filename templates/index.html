@@ -102,8 +102,17 @@
   .role-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--ink); border: 1px solid var(--hair-strong); }
   .role-badge.admin { background: var(--ok-bg); color: var(--ok); border-color: rgba(20, 108, 67, 0.25); }
   .role-badge.clinician { background: var(--info-bg); color: var(--info); border-color: rgba(29, 78, 216, 0.25); }
-  .auth-gate { min-height: calc(100vh - 110px); display: grid; place-items: center; padding: 32px 16px; }
-  .auth-card { width: min(460px, 100%); background: var(--surface); border: 1px solid var(--hair); border-radius: 20px; padding: 28px; box-shadow: var(--shadow-2); }
+  .auth-gate { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 24px 16px; background: rgba(4, 22, 28, 0.62); backdrop-filter: blur(6px); animation: fade 160ms ease-out; }
+  .auth-gate[hidden] { display: none; }
+  .auth-card { position: relative; width: min(460px, 100%); background: var(--surface); border: 1px solid var(--hair); border-radius: 20px; padding: 28px; box-shadow: var(--shadow-3); animation: pop 200ms var(--ease); }
+  .auth-close { position: absolute; top: 14px; right: 14px; }
+  .landing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+  .landing-card { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--shadow-1); }
+  .landing-card h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; letter-spacing: -0.015em; }
+  .landing-card p { font-size: 14px; color: var(--ink-2); line-height: 1.55; }
+  .hero-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+  .btn-hero-ghost { background: rgba(255,255,255,0.08); color: var(--on-night); border: 1px solid var(--night-line); }
+  .btn-hero-ghost:hover { background: rgba(255,255,255,0.14); }
   .auth-card h1 { font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: 32px; letter-spacing: -0.02em; margin-bottom: 6px; }
   .auth-card p.sub { color: var(--ink-2); font-size: 14px; margin-bottom: 20px; }
   .auth-form { display: grid; gap: 12px; }
@@ -327,6 +336,7 @@
 
   @media (max-width: 960px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
+    .landing-grid { grid-template-columns: 1fr; }
     .meta-form { grid-template-columns: repeat(2, 1fr); }
     .thead, .row { grid-template-columns: minmax(0, 1fr) 120px 96px 84px; }
     .col-dept, .col-life { display: none; }
@@ -375,13 +385,47 @@
       <span class="kbd" id="modKey">Ctrl</span><span class="kbd">K</span>
     </button>
     <button class="btn btn-dark btn-sm" id="navUpload" type="button" hidden>Upload</button>
+    <button class="btn btn-primary btn-sm" id="openSignInBtn" type="button">Sign in</button>
     <button class="btn btn-outline btn-sm" id="logoutBtn" type="button" hidden>Sign out</button>
   </div>
 </header>
 
-<section class="auth-gate" id="authGate">
+<section id="landingView" class="container" style="padding-top:16px">
+  <section class="hero on-dark" style="padding:72px 32px 76px">
+    <span class="eyebrow"><span class="dot"></span> Unified Healthcare Document Portal · S3 + DynamoDB + IAM</span>
+    <h1>Find the clinical answer, <em>down to the page.</em></h1>
+    <p class="hero-lead">Upload hospital SOPs, synthetic patient records, equipment manuals, and compliance evidence. Search every page in milliseconds with role-scoped access.</p>
+    <div class="hero-actions">
+      <button class="btn btn-primary btn-lg" id="heroSignInBtn" type="button">Sign in to Portal <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <a class="btn btn-lg btn-hero-ghost" href="#howItWorks">How it works</a>
+    </div>
+  </section>
+
+  <section id="howItWorks" class="landing-grid" aria-label="Core capabilities">
+    <div class="landing-card">
+      <span class="stat-ic ok">1</span>
+      <h3>Exact PDF Page Citations</h3>
+      <p>Every PDF page is indexed individually so search results cite the exact page number and show highlighted context snippets.</p>
+    </div>
+    <div class="landing-card">
+      <span class="stat-ic warn">2</span>
+      <h3>Role-Based Access Control</h3>
+      <p>Server-enforced sessions separate Admin, Clinician, and Staff User visibility across clinical, operational, and public scopes.</p>
+    </div>
+    <div class="landing-card">
+      <span class="stat-ic neutral">3</span>
+      <h3>Private S3 &amp; Audit Trail</h3>
+      <p>Originals stay private in Amazon S3 with short-lived presigned downloads, while every upload, search, and access event is logged in DynamoDB.</p>
+    </div>
+  </section>
+</section>
+
+<section class="auth-gate" id="authGate" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <div class="auth-card">
-    <h1>Sign in to <em>DocSearch</em></h1>
+    <button class="btn btn-ghost btn-icon auth-close" id="closeSignInBtn" type="button" aria-label="Close sign in">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h1 id="authTitle">Sign in to <em>DocSearch</em></h1>
     <p class="sub">Role-based access controls which documents, uploads, and audit logs you can access.</p>
     <form class="auth-form" id="loginForm">
       <div class="field">
@@ -1181,11 +1225,22 @@ async function refreshAll() {
   if (location.hash.startsWith('#/audit')) loadAuditLog();
 }
 
+function openSignInModal() {
+  $('#loginErr').hidden = true;
+  $('#authGate').hidden = false;
+  setTimeout(() => $('#loginUser')?.focus(), 40);
+}
+function closeSignInModal() {
+  $('#authGate').hidden = true;
+}
+
 function applyAuthState(user) {
   state.user = user;
   state.role = user ? user.role : 'user';
   const authed = Boolean(user);
-  $('#authGate').hidden = authed;
+  $('#landingView').hidden = authed;
+  $('#authGate').hidden = true;
+  $('#openSignInBtn').hidden = authed;
   $('#main').hidden = !authed;
   $('#navLinks').hidden = !authed;
   $('#openPalette').hidden = !authed;
@@ -1209,6 +1264,11 @@ function applyAuthState(user) {
     state.results = null;
   }
 }
+
+$('#openSignInBtn').addEventListener('click', openSignInModal);
+$('#heroSignInBtn').addEventListener('click', openSignInModal);
+$('#closeSignInBtn').addEventListener('click', closeSignInModal);
+$('#authGate').addEventListener('mousedown', e => { if (e.target.id === 'authGate') closeSignInModal(); });
 
 function handleUnauthorized() {
   applyAuthState(null);
