@@ -194,7 +194,7 @@ def test_campussearch_upload_moderation_search_and_isolation(client):
     assert _login(test_client, "student", "Student@123").status_code == 200
     assert test_client.delete(f"/api/documents/{priv_id}").status_code == 200
 
-    # 2. Faculty uploads CN Unit IV PDF -> starts in PENDING_REVIEW
+    # 2. Faculty uploads CN Unit IV PDF -> immediately PUBLISHED and visible to students
     assert _login(test_client, "faculty", "Faculty@123").status_code == 200
     pdf_bytes = (SAMPLES_DIR / "cn_unit4_tcp_congestion.pdf").read_bytes()
     res_up = test_client.post(
@@ -214,35 +214,10 @@ def test_campussearch_upload_moderation_search_and_isolation(client):
     )
     assert res_up.status_code == 201
     doc_id = res_up.get_json()["document_id"]
-    assert res_up.get_json()["publication_status"] == "PENDING_REVIEW"
+    assert res_up.get_json()["publication_status"] == "PUBLISHED"
     assert res_up.get_json()["page_count"] == 2
 
-    # Another faculty cannot see faculty1's unpublished upload (returns 404 to avoid leakage)
-    assert _login(test_client, "faculty2", "Faculty@123").status_code == 200
-    assert test_client.get(f"/api/documents/{doc_id}").status_code == 404
-
-    # Student cannot see pending upload
-    assert _login(test_client, "student", "Student@123").status_code == 200
-    assert test_client.get(f"/api/documents/{doc_id}").status_code == 404
-    assert test_client.get("/api/search?q=TCP+congestion+control").get_json()["total_results"] == 0
-
-    # 3. Admin returns with reason -> Faculty resubmits -> Admin publishes
-    assert _login(test_client, "admin", "Admin@123").status_code == 200
-    ret = test_client.post(f"/api/documents/{doc_id}/return", json={"reason": "Verify unit number", "revision": 1})
-    assert ret.status_code == 200
-    assert ret.get_json()["publication_status"] == "RETURNED"
-
-    assert _login(test_client, "faculty", "Faculty@123").status_code == 200
-    resub = test_client.post(f"/api/documents/{doc_id}/resubmit", json={"revision": 2})
-    assert resub.status_code == 200
-    assert resub.get_json()["publication_status"] == "PENDING_REVIEW"
-
-    assert _login(test_client, "admin", "Admin@123").status_code == 200
-    pub = test_client.post(f"/api/documents/{doc_id}/publish", json={"revision": 3})
-    assert pub.status_code == 200
-    assert pub.get_json()["publication_status"] == "PUBLISHED"
-
-    # 4. Student searches published document -> gets exact Page 1 excerpt + cross-page check
+    # 3. Student searches published document -> gets exact Page 1 excerpt + cross-page check
     assert _login(test_client, "student", "Student@123").status_code == 200
     s_res = test_client.get("/api/search?q=TCP+congestion+control&subject_code=CN&academic_year=2025-2026")
     assert s_res.status_code == 200
@@ -256,9 +231,9 @@ def test_campussearch_upload_moderation_search_and_isolation(client):
     assert cp["total_results"] == 1
     assert cp["documents"][0]["cross_page"] is True
 
-    # 5. Admin archives -> student loses access
+    # 4. Admin archives -> student loses access
     assert _login(test_client, "admin", "Admin@123").status_code == 200
-    assert test_client.post(f"/api/documents/{doc_id}/archive", json={"revision": 4}).status_code == 200
+    assert test_client.post(f"/api/documents/{doc_id}/archive", json={"revision": 1}).status_code == 200
 
     assert _login(test_client, "student", "Student@123").status_code == 200
     assert test_client.get("/api/search?q=TCP+congestion+control").get_json()["total_results"] == 0

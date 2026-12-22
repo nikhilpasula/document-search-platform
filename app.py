@@ -294,7 +294,7 @@ def create_app() -> Flask:
         }
         content_type = CONTENT_TYPES.get(file_type, "application/octet-stream")
 
-        initial_pub_status = "PRIVATE" if role == "STUDENT" else "PENDING_REVIEW"
+        initial_pub_status = "PRIVATE" if role == "STUDENT" else "PUBLISHED"
         initial_record = {
             "document_id": document_id,
             "schema_version": 1,
@@ -359,7 +359,7 @@ def create_app() -> Flask:
             upload_msg = (
                 "Personal document uploaded and ready to search."
                 if initial_pub_status == "PRIVATE"
-                else "Document uploaded and submitted for review."
+                else "Document uploaded and published to Academic Library."
             )
             return (
                 jsonify(

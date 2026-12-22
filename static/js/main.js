@@ -545,9 +545,10 @@ async function handleFiles(files) {
       const doc = await api.upload(file, meta, p => { $('.q-bar > i', li).style.width = `${Math.round(p)}%`; });
       li.classList.add('done'); $('.q-bar > i', li).style.width = '100%';
       const isPrivate = doc.publicationStatus === 'PRIVATE';
-      $('.q-state', li).textContent = `${isPrivate ? 'Ready to search' : 'Pending Review'} (${doc.type === 'pdf' ? `${doc.pageCount} pages` : doc.type.toUpperCase()})`;
+      const label = isPrivate ? 'Ready to search' : doc.publicationStatus === 'PUBLISHED' ? 'Published' : 'Pending Review';
+      $('.q-state', li).textContent = `${label} (${doc.type === 'pdf' ? `${doc.pageCount} pages` : doc.type.toUpperCase()})`;
       $('.q-state', li).style.color = 'var(--ok)';
-      toast(isPrivate ? `${file.name} uploaded and ready to search` : `${file.name} submitted for Admin review`);
+      toast(isPrivate ? `${file.name} uploaded and ready to search` : `${file.name} published to Academic Library`);
       anyUploaded = true;
     } catch (e) { fail(e.message || 'Upload failed'); anyUploaded = true; }
   }
@@ -639,7 +640,7 @@ function applyAuthState(user) {
     if (uploadDesc) {
       uploadDesc.textContent = user.role === 'STUDENT'
         ? 'Your personal uploads are private to your account and searchable immediately.'
-        : 'Faculty uploads start in Pending Review until approved and published by an Administrator.';
+        : 'Faculty uploads are published immediately to the Academic Library.';
     }
     $('#userBadge').textContent = `${user.display_name} · ${user.role}`;
     $('#userBadge').className = `role-badge ${user.role.toLowerCase()}`;
