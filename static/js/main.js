@@ -624,10 +624,6 @@ $('#heroSignInBtn').addEventListener('click', () => openSignInModal('login'));
 $('#closeSignInBtn').addEventListener('click', closeSignInModal);
 $('#authGate').addEventListener('mousedown', e => { if (e.target.id === 'authGate') closeSignInModal(); });
 $$('[data-auth-tab]').forEach(b => b.addEventListener('click', () => switchAuthTab(b.dataset.authTab)));
-$$('[data-demo-user]').forEach(btn => btn.addEventListener('click', () => {
-  switchAuthTab('login');
-  $('#loginUser').value = btn.dataset.demoUser; $('#loginPass').value = btn.dataset.demoPass; $('#loginForm').requestSubmit();
-}));
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); const errEl = $('#loginErr'); errEl.hidden = true; $('#loginBtn').disabled = true;
   try { const user = await api.login($('#loginUser').value, $('#loginPass').value); toast(`Signed in as ${user.display_name}`); applyAuthState(user); }
