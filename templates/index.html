@@ -25,6 +25,7 @@
         <li><a href="#/" data-route="home">Search</a></li>
         <li><a href="#/library" data-route="library">Library</a></li>
         <li id="navReviewItem" hidden><a href="#/review" data-route="review">Review Queue</a></li>
+        <li id="navUsersItem" hidden><a href="#/users" data-route="users">Users</a></li>
         <li id="navAuditItem" hidden><a href="#/audit" data-route="audit">Audit Log</a></li>
       </ul>
     </nav>
@@ -76,8 +77,13 @@
     <button class="btn btn-ghost btn-icon auth-close" id="closeSignInBtn" type="button" aria-label="Close sign in">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
-    <h1 id="authTitle">Sign in to <em>CampusSearch</em></h1>
-    <p class="sub">Provisioned Student, Faculty, and Administrator accounts.</p>
+    <h1 id="authTitle">Welcome to <em>CampusSearch</em></h1>
+    <p class="sub">Sign in or create a Student / Faculty account.</p>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab is-active" data-auth-tab="login" role="tab" aria-selected="true">Sign in</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">Create account</button>
+    </div>
+
     <form class="auth-form" id="loginForm">
       <div class="field">
         <label for="loginUser">Username</label>
@@ -89,6 +95,32 @@
       </div>
       <div class="auth-err" id="loginErr" hidden></div>
       <button class="btn btn-primary" type="submit" id="loginBtn">Sign in</button>
+    </form>
+
+    <form class="auth-form" id="registerForm" hidden>
+      <div class="field">
+        <label for="regName">Full Name</label>
+        <input id="regName" type="text" required minlength="2" maxlength="60" placeholder="e.g. Nikhil Pasula" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 130px;gap:10px">
+        <div class="field">
+          <label for="regUser">Username</label>
+          <input id="regUser" type="text" autocomplete="username" required minlength="3" maxlength="32" placeholder="nikhil.cse" />
+        </div>
+        <div class="field">
+          <label for="regRole">Account Role</label>
+          <select id="regRole">
+            <option value="STUDENT">Student</option>
+            <option value="FACULTY">Faculty</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="regPass">Password (min 8 characters)</label>
+        <input id="regPass" type="password" autocomplete="new-password" required minlength="8" placeholder="Create a strong password" />
+      </div>
+      <div class="auth-err" id="regErr" hidden></div>
+      <button class="btn btn-primary" type="submit" id="regBtn">Create account &amp; sign in</button>
     </form>
     <div class="demo-accounts">
       <small>Pilot demo accounts (enforced on server):</small>
@@ -328,6 +360,24 @@
           <button class="btn btn-outline btn-sm" id="refreshReview" type="button">Refresh</button>
         </div>
         <div id="reviewTable"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════ ADMIN USERS ═════════ -->
+  <div data-page="users">
+    <div class="container">
+      <div class="page-head">
+        <h1>Registered <em>users.</em></h1>
+        <p>Manage Student and Faculty accounts stored in Amazon DynamoDB. Disable accounts or update roles.</p>
+      </div>
+      <div class="card" style="overflow:hidden">
+        <div class="toolbar">
+          <span style="font-size:13.5px;font-weight:600">DynamoDB User Accounts</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn btn-outline btn-sm" id="refreshUsers" type="button">Refresh</button>
+        </div>
+        <div id="usersTable"></div>
       </div>
     </div>
   </div>

@@ -29,12 +29,15 @@ const CONFIG = {
   endpoints: {
     me:       '/api/auth/me',
     login:    '/api/auth/login',
+    register: '/api/auth/register',
     logout:   '/api/auth/logout',
     list:     '/api/documents',
     detail:   id => `/api/documents/${encodeURIComponent(id)}`,
     upload:   '/api/upload',
     search:   '/api/search',
     audit:    '/api/audit',
+    users:    '/api/admin/users',
+    userMod:  u => `/api/admin/users/${encodeURIComponent(u)}`,
     publish:  id => `/api/documents/${encodeURIComponent(id)}/publish`,
     ret:      id => `/api/documents/${encodeURIComponent(id)}/return`,
     archive:  id => `/api/documents/${encodeURIComponent(id)}/archive`,
@@ -160,6 +163,30 @@ const api = {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Sign in failed');
     return j.user;
+  },
+  async register(payload) {
+    const r = await fetch(url(CONFIG.endpoints.register), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Registration failed');
+    return j.user;
+  },
+  async listUsers() {
+    const r = await fetch(url(CONFIG.endpoints.users));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Unable to load users');
+    return j.users || [];
+  },
+  async updateUser(username, updates) {
+    const r = await fetch(url(CONFIG.endpoints.userMod(username)), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Unable to update user');
+    return j;
   },
   async logout() { await fetch(url(CONFIG.endpoints.logout), { method: 'POST' }); },
   async list() {
@@ -433,7 +460,32 @@ function closeDrawer() {
   document.body.style.overflow = ''; state.openId = null; state.lastFocus?.focus?.();
 }
 
-/* ─── Audit Log ─── */
+/* ─── Audit Log & Admin Users ─── */
+async function loadUsersTable() {
+  const box = $('#usersTable'); if (!box) return;
+  box.innerHTML = skeletonRows(3);
+  try {
+    const users = await api.listUsers();
+    if (!users.length) {
+      box.innerHTML = `<div class="empty" style="border:0"><h3>No self-registered users yet</h3><p>Accounts created via "Create account" will appear here.</p></div>`;
+      return;
+    }
+    const head = `<div class="audit-head"><div>Username</div><div>Role</div><div>Status</div><div>Full Name</div><div>Actions</div></div>`;
+    const rows = users.map(u => `<div class="audit-row" data-username="${esc(u.username)}">
+      <div class="cell-muted mono">${esc(u.username)}</div>
+      <div><select class="select" data-user-role aria-label="Role for ${esc(u.username)}">
+        <option value="STUDENT" ${u.role === 'STUDENT' ? 'selected' : ''}>STUDENT</option>
+        <option value="FACULTY" ${u.role === 'FACULTY' ? 'selected' : ''}>FACULTY</option>
+        <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+      </select></div>
+      <div><span class="badge ${u.active ? 'indexed' : 'failed'}">${u.active ? 'Active' : 'Disabled'}</span></div>
+      <div class="cell-muted">${esc(u.display_name)}</div>
+      <div><button class="btn btn-outline btn-sm" data-toggle-active="${u.active ? 'false' : 'true'}">${u.active ? 'Disable' : 'Enable'}</button></div>
+    </div>`).join('');
+    box.innerHTML = head + rows;
+  } catch (e) { box.innerHTML = `<div class="empty" style="border:0"><h3>Access Restricted</h3><p>${esc(e.message)}</p></div>`; }
+}
+
 async function loadAuditLog() {
   const box = $('#auditTable'); box.innerHTML = skeletonRows(3);
   try {
@@ -502,11 +554,12 @@ async function handleFiles(files) {
 /* ─── Routing & Auth ─── */
 function route() {
   const h = location.hash;
-  const page = h.startsWith('#/audit') ? 'audit' : h.startsWith('#/review') ? 'review' : h.startsWith('#/library') ? 'library' : 'home';
+  const page = h.startsWith('#/audit') ? 'audit' : h.startsWith('#/users') ? 'users' : h.startsWith('#/review') ? 'review' : h.startsWith('#/library') ? 'library' : 'home';
   $$('[data-page]').forEach(p => p.classList.toggle('active', p.dataset.page === page));
   $$('[data-route]').forEach(a => a.removeAttribute('aria-current'));
   $$('[data-route]').forEach(a => { if (a.dataset.route === page) a.setAttribute('aria-current', 'page'); });
   if (page === 'audit') loadAuditLog();
+  if (page === 'users') loadUsersTable();
   if (page === 'review') renderReviewQueue();
   window.scrollTo({ top: 0 });
 }
@@ -519,7 +572,20 @@ async function refreshAll() {
   if (location.hash.startsWith('#/audit')) loadAuditLog();
 }
 
-function openSignInModal() { $('#loginErr').hidden = true; $('#authGate').hidden = false; setTimeout(() => $('#loginUser')?.focus(), 40); }
+function switchAuthTab(tab) {
+  const isReg = tab === 'register';
+  $$('[data-auth-tab]').forEach(b => {
+    const active = b.dataset.authTab === tab;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', active);
+  });
+  $('#loginForm').hidden = isReg;
+  $('#registerForm').hidden = !isReg;
+  $('#loginErr').hidden = true;
+  $('#regErr').hidden = true;
+}
+
+function openSignInModal(tab = 'login') { switchAuthTab(tab); $('#authGate').hidden = false; setTimeout(() => $(tab === 'register' ? '#regName' : '#loginUser')?.focus(), 40); }
 function closeSignInModal() { $('#authGate').hidden = true; }
 
 function applyAuthState(user) {
@@ -539,24 +605,27 @@ function applyAuthState(user) {
     const isAdmin = user.role === 'ADMIN';
     const canUpload = user.role === 'ADMIN' || user.role === 'FACULTY';
     $('#navAuditItem').hidden = !isAdmin;
+    $('#navUsersItem').hidden = !isAdmin;
     $('#navReviewItem').hidden = !isAdmin;
     $('#navUpload').hidden = !canUpload;
     $('#uploadSection').hidden = !canUpload;
     $('#userBadge').textContent = `${user.display_name} · ${user.role}`;
     $('#userBadge').className = `role-badge ${user.role.toLowerCase()}`;
     $('#activeRoleLabel').textContent = ROLE_LABELS[user.role] || user.role;
-    if (!isAdmin && (location.hash.startsWith('#/audit') || location.hash.startsWith('#/review'))) location.hash = '#/';
+    if (!isAdmin && (location.hash.startsWith('#/audit') || location.hash.startsWith('#/review') || location.hash.startsWith('#/users'))) location.hash = '#/';
     route(); refreshAll();
   } else {
     state.docs = []; state.results = null;
   }
 }
 
-$('#openSignInBtn').addEventListener('click', openSignInModal);
-$('#heroSignInBtn').addEventListener('click', openSignInModal);
+$('#openSignInBtn').addEventListener('click', () => openSignInModal('login'));
+$('#heroSignInBtn').addEventListener('click', () => openSignInModal('login'));
 $('#closeSignInBtn').addEventListener('click', closeSignInModal);
 $('#authGate').addEventListener('mousedown', e => { if (e.target.id === 'authGate') closeSignInModal(); });
+$$('[data-auth-tab]').forEach(b => b.addEventListener('click', () => switchAuthTab(b.dataset.authTab)));
 $$('[data-demo-user]').forEach(btn => btn.addEventListener('click', () => {
+  switchAuthTab('login');
   $('#loginUser').value = btn.dataset.demoUser; $('#loginPass').value = btn.dataset.demoPass; $('#loginForm').requestSubmit();
 }));
 $('#loginForm').addEventListener('submit', async e => {
@@ -564,6 +633,40 @@ $('#loginForm').addEventListener('submit', async e => {
   try { const user = await api.login($('#loginUser').value, $('#loginPass').value); toast(`Signed in as ${user.display_name}`); applyAuthState(user); }
   catch (err) { errEl.textContent = err.message; errEl.hidden = false; }
   finally { $('#loginBtn').disabled = false; }
+});
+$('#registerForm').addEventListener('submit', async e => {
+  e.preventDefault(); const errEl = $('#regErr'); errEl.hidden = true; $('#regBtn').disabled = true;
+  try {
+    const user = await api.register({
+      display_name: $('#regName').value,
+      username: $('#regUser').value,
+      role: $('#regRole').value,
+      password: $('#regPass').value
+    });
+    toast(`Account created! Welcome, ${user.display_name}`);
+    applyAuthState(user);
+  } catch (err) {
+    errEl.textContent = err.message; errEl.hidden = false;
+  } finally { $('#regBtn').disabled = false; }
+});
+$('#refreshUsers').addEventListener('click', loadUsersTable);
+$('#usersTable').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-toggle-active]'); if (!btn) return;
+  const row = btn.closest('[data-username]');
+  try {
+    await api.updateUser(row.dataset.username, { active: btn.dataset.toggleActive === 'true' });
+    toast(`Updated ${row.dataset.username}`);
+    loadUsersTable();
+  } catch (err) { toast(err.message, 'err'); }
+});
+$('#usersTable').addEventListener('change', async e => {
+  const sel = e.target.closest('[data-user-role]'); if (!sel) return;
+  const row = sel.closest('[data-username]');
+  try {
+    await api.updateUser(row.dataset.username, { role: sel.value });
+    toast(`Updated ${row.dataset.username} role to ${sel.value}`);
+    loadUsersTable();
+  } catch (err) { toast(err.message, 'err'); loadUsersTable(); }
 });
 $('#logoutBtn').addEventListener('click', async () => { await api.logout(); toast('Signed out'); applyAuthState(null); });
 

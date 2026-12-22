@@ -106,7 +106,7 @@ def get_document(document_id: str) -> Optional[Dict[str, Any]]:
     try:
         response = table.get_item(Key={"document_id": document_id})
         item = response.get("Item")
-        if item and item.get("record_type") == "AUDIT":
+        if item and item.get("record_type") in {"AUDIT", "USER"}:
             return None
         return item
     except (ClientError, BotoCoreError) as exc:
@@ -114,10 +114,10 @@ def get_document(document_id: str) -> Optional[Dict[str, Any]]:
 
 
 def list_documents(include_pages: bool = True) -> List[Dict[str, Any]]:
-    """List all document records (excluding audit events) using a paginated Scan."""
+    """List all document records (excluding audit and user records) using a paginated Scan."""
     table = _get_table()
     scan_kwargs: Dict[str, Any] = {
-        "FilterExpression": Attr("record_type").ne("AUDIT"),
+        "FilterExpression": Attr("record_type").ne("AUDIT") & Attr("record_type").ne("USER"),
     }
 
     if not include_pages:
@@ -211,3 +211,74 @@ def list_audit_logs(limit: int = 50) -> List[Dict[str, Any]]:
 
     items.sort(key=lambda item: item.get("timestamp", ""), reverse=True)
     return items[:limit]
+
+
+def create_user_record(user_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Insert a new user account into DynamoDB with conditional PutItem."""
+    table = _get_table()
+    username = user_data["username"].strip().lower()
+    item = {
+        "document_id": f"USER#{username}",
+        "record_type": "USER",
+        "username": username,
+        "display_name": user_data["display_name"],
+        "role": user_data["role"],
+        "password_hash": user_data["password_hash"],
+        "active": bool(user_data.get("active", True)),
+        "created_at": _utc_now(),
+    }
+    try:
+        table.put_item(
+            Item=item,
+            ConditionExpression="attribute_not_exists(document_id)",
+        )
+        return item
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise ConflictError("Username is already taken.") from exc
+        raise DynamoDBServiceError(f"Failed to create user '{username}': {exc}") from exc
+    except BotoCoreError as exc:
+        raise DynamoDBServiceError(f"Failed to create user '{username}': {exc}") from exc
+
+
+def get_user_record(username: str) -> Optional[Dict[str, Any]]:
+    """Fetch a single user account from DynamoDB by normalized username."""
+    table = _get_table()
+    key = f"USER#{(username or '').strip().lower()}"
+    try:
+        response = table.get_item(Key={"document_id": key})
+        item = response.get("Item")
+        if item and item.get("record_type") == "USER":
+            return item
+        return None
+    except (ClientError, BotoCoreError) as exc:
+        raise DynamoDBServiceError(f"Failed to fetch user '{username}': {exc}") from exc
+
+
+def list_user_records() -> List[Dict[str, Any]]:
+    """List all registered user accounts from DynamoDB."""
+    table = _get_table()
+    scan_kwargs: Dict[str, Any] = {
+        "FilterExpression": Attr("record_type").eq("USER"),
+        "ProjectionExpression": "username, display_name, #rl, active, created_at",
+        "ExpressionAttributeNames": {"#rl": "role"},
+    }
+    items: List[Dict[str, Any]] = []
+    try:
+        while True:
+            response = table.scan(**scan_kwargs)
+            items.extend(response.get("Items", []))
+            last_key = response.get("LastEvaluatedKey")
+            if not last_key:
+                break
+            scan_kwargs["ExclusiveStartKey"] = last_key
+    except (ClientError, BotoCoreError) as exc:
+        raise DynamoDBServiceError(f"Failed to list users: {exc}") from exc
+    items.sort(key=lambda u: u.get("created_at", ""), reverse=True)
+    return items
+
+
+def update_user_record(username: str, updates: Dict[str, Any]) -> Dict[str, Any]:
+    """Update a user account's active flag or role in DynamoDB."""
+    key = f"USER#{(username or '').strip().lower()}"
+    return update_document(key, updates)

@@ -48,6 +48,7 @@ def client(monkeypatch):
     fake_db = {}
     fake_s3 = {}
     fake_audit = []
+    fake_users = {}
 
     def fake_create_document(metadata):
         fake_db[metadata["document_id"]] = dict(metadata)
@@ -91,6 +92,25 @@ def client(monkeypatch):
             }
         )
 
+    def fake_create_user(user_data):
+        u = user_data["username"].strip().lower()
+        if u in fake_users:
+            raise ConflictError("Username is already taken.")
+        rec = {**user_data, "username": u, "created_at": "2026-12-22T13:45:00Z"}
+        fake_users[u] = rec
+        return rec
+
+    def fake_get_user(username):
+        return fake_users.get((username or "").strip().lower())
+
+    def fake_list_users():
+        return list(fake_users.values())
+
+    def fake_update_user(username, updates):
+        u = (username or "").strip().lower()
+        fake_users[u].update(updates)
+        return fake_users[u]
+
     monkeypatch.setattr(app_module, "create_document", fake_create_document)
     monkeypatch.setattr(app_module, "update_document", fake_update_document)
     monkeypatch.setattr(app_module, "get_document", fake_get_document)
@@ -102,6 +122,11 @@ def client(monkeypatch):
     monkeypatch.setattr(app_module, "delete_document_record", lambda doc_id: fake_db.pop(doc_id, None))
     monkeypatch.setattr(app_module, "log_audit_event", fake_log_audit)
     monkeypatch.setattr(app_module, "list_audit_logs", lambda limit=60: list(reversed(fake_audit))[:limit])
+    monkeypatch.setattr("services.auth_service.create_user_record", fake_create_user)
+    monkeypatch.setattr("services.auth_service.get_user_record", fake_get_user)
+    monkeypatch.setattr(app_module, "get_user_record", fake_get_user)
+    monkeypatch.setattr(app_module, "list_user_records", fake_list_users)
+    monkeypatch.setattr(app_module, "update_user_record", fake_update_user)
 
     flask_app = app_module.create_app()
     flask_app.config["TESTING"] = True
@@ -244,3 +269,52 @@ def test_aws_outage_handled_gracefully(client, monkeypatch):
     )
     assert res.status_code == 503
     assert "Connection timeout" not in res.get_json()["error"]
+
+
+def test_real_account_creation_and_admin_user_management(client):
+    test_client, _, _, _ = client
+
+    # Cannot self-register as ADMIN or with weak password
+    assert test_client.post(
+        "/api/auth/register",
+        json={"username": "hacker", "password": "Password123", "display_name": "Hacker", "role": "ADMIN"},
+    ).status_code == 403
+    assert test_client.post(
+        "/api/auth/register",
+        json={"username": "nikhil.cse", "password": "short", "display_name": "Nikhil", "role": "STUDENT"},
+    ).status_code == 400
+
+    # Valid STUDENT registration succeeds & signs in
+    reg = test_client.post(
+        "/api/auth/register",
+        json={"username": "nikhil.cse", "password": "MyPassword123", "display_name": "Nikhil Pasula", "role": "STUDENT"},
+    )
+    assert reg.status_code == 201
+    assert reg.get_json()["user"]["role"] == "STUDENT"
+
+    # Duplicate username rejected
+    assert test_client.post(
+        "/api/auth/register",
+        json={"username": "nikhil.cse", "password": "MyPassword123", "display_name": "Dup", "role": "STUDENT"},
+    ).status_code == 409
+
+    # Student cannot access admin users endpoint
+    assert test_client.get("/api/admin/users").status_code == 403
+
+    # Sign out and sign back in with new account
+    test_client.post("/api/auth/logout")
+    assert _login(test_client, "nikhil.cse", "MyPassword123").status_code == 200
+
+    # Admin lists users and disables nikhil.cse
+    assert _login(test_client, "admin", "Admin@123").status_code == 200
+    users_res = test_client.get("/api/admin/users")
+    assert users_res.status_code == 200
+    assert len(users_res.get_json()["users"]) == 1
+
+    dis = test_client.patch("/api/admin/users/nikhil.cse", json={"active": False})
+    assert dis.status_code == 200
+    assert dis.get_json()["active"] is False
+
+    # Disabled user cannot sign in
+    test_client.post("/api/auth/logout")
+    assert _login(test_client, "nikhil.cse", "MyPassword123").status_code == 401

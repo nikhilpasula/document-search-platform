@@ -15,6 +15,7 @@ from services.auth_service import (
     clear_login_attempts,
     is_login_rate_limited,
     record_failed_login,
+    register_user,
 )
 from services.dynamodb_service import (
     ConflictError,
@@ -22,10 +23,13 @@ from services.dynamodb_service import (
     create_document,
     delete_document_record,
     get_document,
+    get_user_record,
     list_audit_logs,
     list_documents,
+    list_user_records,
     log_audit_event,
     update_document,
+    update_user_record,
 )
 from services.s3_service import (
     S3ServiceError,
@@ -196,6 +200,30 @@ def create_app() -> Flask:
         session["role"] = user["role"]
         log_audit_event("LOGIN", user["role"], target_name=user["username"])
         return jsonify({"user": user}), 200
+
+    @app.post("/api/auth/register")
+    def api_register():
+        data = request.get_json(silent=True) or {}
+        try:
+            user = register_user(
+                username=data.get("username", ""),
+                password=data.get("password", ""),
+                display_name=data.get("display_name", ""),
+                role=data.get("role", "STUDENT"),
+            )
+            session.clear()
+            session["username"] = user["username"]
+            session["display_name"] = user["display_name"]
+            session["role"] = user["role"]
+            log_audit_event("REGISTER", user["role"], target_name=user["username"])
+            return jsonify({"user": user}), 201
+        except ValidationError as exc:
+            return jsonify({"error": exc.message}), exc.status_code
+        except ConflictError as exc:
+            return jsonify({"error": str(exc)}), 409
+        except DynamoDBServiceError:
+            logger.exception("Failed to register user in DynamoDB")
+            return jsonify({"error": "Unable to create account right now."}), 503
 
     @app.post("/api/auth/logout")
     def api_logout():
@@ -690,6 +718,62 @@ def create_app() -> Flask:
         except DynamoDBServiceError:
             logger.exception("Failed to list audit logs")
             return jsonify({"error": "Unable to load audit logs."}), 503
+
+    @app.get("/api/admin/users")
+    def api_admin_list_users():
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+        if user["role"] != "ADMIN":
+            return jsonify({"error": "User management is restricted to Administrators."}), 403
+        try:
+            users = list_user_records()
+            return jsonify({"users": users}), 200
+        except DynamoDBServiceError:
+            logger.exception("Failed to list users")
+            return jsonify({"error": "Unable to load registered users."}), 503
+
+    @app.patch("/api/admin/users/<username>")
+    def api_admin_update_user(username: str):
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+        if user["role"] != "ADMIN":
+            return jsonify({"error": "User management is restricted to Administrators."}), 403
+
+        body = request.get_json(silent=True) or {}
+        updates = {}
+        if "active" in body:
+            updates["active"] = bool(body["active"])
+        if "role" in body:
+            new_role = str(body["role"]).strip().upper()
+            if new_role not in VALID_ROLES:
+                return jsonify({"error": "Invalid role."}), 400
+            updates["role"] = new_role
+        if not updates:
+            return jsonify({"error": "No valid user updates provided."}), 400
+
+        try:
+            existing = get_user_record(username)
+            if not existing:
+                return jsonify({"error": "Registered user not found."}), 404
+            updated = update_user_record(username, updates)
+            log_audit_event(
+                "USER_UPDATE",
+                user["role"],
+                target_name=username,
+                details=", ".join(f"{k}={v}" for k, v in updates.items()),
+            )
+            return jsonify(
+                {
+                    "username": updated.get("username", username),
+                    "display_name": updated.get("display_name", ""),
+                    "role": updated.get("role", ""),
+                    "active": bool(updated.get("active", True)),
+                }
+            ), 200
+        except DynamoDBServiceError:
+            return jsonify({"error": "Unable to update user."}), 503
 
     return app
 
