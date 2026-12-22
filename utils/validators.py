@@ -70,8 +70,9 @@ def validate_upload_file(filename: str, file_bytes: bytes) -> Tuple[str, str, in
 
     ext = sanitized.rsplit(".", 1)[1].lower()
     if ext not in Config.ALLOWED_EXTENSIONS:
+        allowed_list = ", ".join(sorted(e.upper() for e in Config.ALLOWED_EXTENSIONS))
         raise ValidationError(
-            f"Unsupported file type '.{ext}'. Only PDF and TXT files are allowed.", 415
+            f"Unsupported file type '.{ext}'. Allowed formats: {allowed_list}.", 415
         )
 
     file_size = len(file_bytes)
@@ -86,6 +87,8 @@ def validate_upload_file(filename: str, file_bytes: bytes) -> Tuple[str, str, in
 
     if ext == "pdf" and not file_bytes.lstrip().startswith(b"%PDF-"):
         raise ValidationError("Invalid PDF file signature.", 415)
+    if ext in {"docx", "pptx"} and not file_bytes.startswith(b"PK"):
+        raise ValidationError(f"Invalid {ext.upper()} archive signature.", 415)
 
     return sanitized, ext, file_size
 

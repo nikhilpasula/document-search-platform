@@ -3,12 +3,17 @@
 from io import BytesIO
 from pathlib import Path
 
+from docx import Document as DocxDocument
+from pptx import Presentation
 import pytest
 from pypdf import PdfWriter
 
 from services.text_extractor import (
     TextExtractionError,
+    extract_document,
+    extract_docx_text,
     extract_pdf_text,
+    extract_pptx_slides,
     extract_text,
     extract_txt_text,
 )
@@ -61,3 +66,34 @@ def test_clean_and_normalize_text():
     raw = "  Amazon   Web\n\nServices   provides\tCloud Computing.  "
     assert clean_text(raw) == "Amazon Web Services provides Cloud Computing."
     assert normalize_text(raw) == "amazon web services provides cloud computing."
+
+
+def test_extract_docx_and_md_and_csv():
+    doc = DocxDocument()
+    doc.add_paragraph("Computer Networks Lecture Notes")
+    buf = BytesIO()
+    doc.save(buf)
+    assert "Computer Networks" in extract_docx_text(buf.getvalue())
+
+    md_res = extract_document(b"# OS Deadlocks\nBanker algorithm", "md")
+    assert "Banker algorithm" in md_res["pages"][0]["text"]
+
+    csv_res = extract_document(b"code,name\nCN,Computer Networks", "csv")
+    assert "Computer Networks" in csv_res["pages"][0]["text"]
+
+
+def test_extract_pptx_slides():
+    prs = Presentation()
+    slide1 = prs.slides.add_slide(prs.slide_layouts[1])
+    slide1.shapes.title.text = "TCP Slow Start"
+    slide2 = prs.slides.add_slide(prs.slide_layouts[1])
+    slide2.shapes.title.text = "Congestion Avoidance"
+    buf = BytesIO()
+    prs.save(buf)
+
+    res = extract_pptx_slides(buf.getvalue())
+    assert res["page_count"] == 2
+    assert res["pages"][0]["page_no"] == 1
+    assert "TCP Slow Start" in res["pages"][0]["text"]
+    assert res["pages"][1]["page_no"] == 2
+    assert "Congestion Avoidance" in res["pages"][1]["text"]

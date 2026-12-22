@@ -257,7 +257,15 @@ def create_app() -> Flask:
         now = _utc_now()
         s3_key = build_s3_key(document_id, sanitized_name)
         sha256_hex = hashlib.sha256(file_bytes).hexdigest()
-        content_type = "application/pdf" if file_type == "pdf" else "text/plain; charset=utf-8"
+        CONTENT_TYPES = {
+            "pdf": "application/pdf",
+            "txt": "text/plain; charset=utf-8",
+            "md": "text/markdown; charset=utf-8",
+            "csv": "text/csv; charset=utf-8",
+            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        }
+        content_type = CONTENT_TYPES.get(file_type, "application/octet-stream")
 
         initial_record = {
             "document_id": document_id,

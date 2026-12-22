@@ -129,7 +129,7 @@ def _build_excerpts_and_score(
 
 
 def _exact_filters_match(doc: Dict[str, Any], filters: Dict[str, Any]) -> bool:
-    if filters.get("file_type") in {"pdf", "txt"}:
+    if filters.get("file_type") and filters["file_type"] != "all":
         if doc.get("file_type", "").lower() != filters["file_type"]:
             return False
     if filters.get("branch") and filters["branch"] != "ALL":

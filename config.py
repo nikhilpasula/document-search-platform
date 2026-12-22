@@ -17,7 +17,7 @@ class Config:
     MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", 100))
     MAX_DYNAMODB_ITEM_BYTES = 400 * 1024  # AWS DynamoDB hard limit: 400 KB
 
-    ALLOWED_EXTENSIONS = {"pdf", "txt"}
+    ALLOWED_EXTENSIONS = {"pdf", "txt", "md", "csv", "docx", "pptx"}
     PRESIGNED_URL_EXPIRY_SECONDS = int(os.getenv("PRESIGNED_URL_EXPIRY_SECONDS", 300))
 
     # Flask settings

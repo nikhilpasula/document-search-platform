@@ -201,7 +201,9 @@
   /* ─── File tile + badges + page pills ─── */
   .ftile { width: 38px; height: 44px; border-radius: 8px; display: grid; place-items: center; font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: 0.04em; flex-shrink: 0; position: relative; }
   .ftile.pdf { color: var(--pdf); background: var(--pdf-bg); }
-  .ftile.txt { color: var(--txt); background: var(--txt-bg); }
+  .ftile.txt, .ftile.md, .ftile.csv { color: var(--txt); background: var(--txt-bg); }
+  .ftile.docx { color: #1d4ed8; background: #eff6ff; }
+  .ftile.pptx { color: #b45309; background: #fef3c7; }
   .ftile::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; background: linear-gradient(225deg, var(--surface) 50%, rgba(0,0,0,0.07) 50%); border-bottom-left-radius: 4px; border-top-right-radius: 8px; }
   .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
   .badge.indexed, .badge.approved, .badge.published { color: var(--ok); background: var(--ok-bg); }

@@ -43,7 +43,7 @@ const CONFIG = {
     download: id => `/api/documents/${encodeURIComponent(id)}/download`
   },
   maxBytes: 5 * 1024 * 1024,
-  allowed: ['pdf', 'txt'],
+  allowed: ['pdf', 'txt', 'md', 'csv', 'docx', 'pptx'],
   suggestions: ['TCP congestion control', 'slow start', 'deadlock', 'normalization']
 };
 
@@ -85,7 +85,11 @@ const ICONS = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
 };
 const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
-const tile = name => { const e = extOf(name) === 'pdf' ? 'pdf' : 'txt'; return `<span class="ftile ${e}" aria-hidden="true">${e.toUpperCase()}</span>`; };
+const tile = name => {
+  const e = extOf(name);
+  const cls = ['pdf', 'docx', 'pptx', 'md', 'csv'].includes(e) ? e : 'txt';
+  return `<span class="ftile ${cls}" aria-hidden="true">${esc((e || 'TXT').toUpperCase())}</span>`;
+};
 const pubBadge = s => `<span class="badge ${esc((s || 'published').toLowerCase())}">${PUB_LABELS[s] || esc(s)}</span>`;
 
 function toast(msg, kind = 'ok') {
@@ -479,7 +483,7 @@ async function handleFiles(files) {
   for (const file of files) {
     const li = queueItem(file), ext = extOf(file.name);
     const fail = msg => { li.classList.add('fail'); $('.q-state', li).textContent = msg; $('.q-state', li).style.color = 'var(--err)'; toast(`${file.name}: ${msg}`, 'err'); };
-    if (!CONFIG.allowed.includes(ext)) { fail('Only PDF and TXT files are supported'); continue; }
+    if (!CONFIG.allowed.includes(ext)) { fail('Allowed formats: PDF, DOCX, PPTX, TXT, MD, CSV'); continue; }
     if (file.size > CONFIG.maxBytes) { fail('Larger than the 5 MiB limit'); continue; }
     if (file.size === 0) { fail('This file is empty'); continue; }
     $('.q-state', li).textContent = 'Uploading & extracting…';

@@ -50,6 +50,16 @@ def test_reject_invalid_pdf_signature():
     assert exc.value.status_code == 415
 
 
+def test_valid_docx_pptx_md_csv_and_bad_docx():
+    assert validate_upload_file("notes.docx", b"PK\x03\x04...")[1] == "docx"
+    assert validate_upload_file("slides.pptx", b"PK\x03\x04...")[1] == "pptx"
+    assert validate_upload_file("readme.md", b"# Heading")[1] == "md"
+    assert validate_upload_file("schedule.csv", b"a,b\n1,2")[1] == "csv"
+    with pytest.raises(ValidationError) as exc:
+        validate_upload_file("fake.docx", b"not a zip")
+    assert exc.value.status_code == 415
+
+
 def test_reject_oversized_file():
     oversized = b"a" * (Config.MAX_FILE_SIZE_BYTES + 1)
     with pytest.raises(ValidationError) as exc:
