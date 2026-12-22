@@ -588,6 +588,25 @@ function switchAuthTab(tab) {
 function openSignInModal(tab = 'login') { switchAuthTab(tab); $('#authGate').hidden = false; setTimeout(() => $(tab === 'register' ? '#regName' : '#loginUser')?.focus(), 40); }
 function closeSignInModal() { $('#authGate').hidden = true; }
 
+function updateHeroGreeting(user) {
+  const el = $('#heroGreeting');
+  if (!el) return;
+  if (!user) { el.textContent = ''; return; }
+  const name = (user.display_name || user.username || 'there').trim();
+  const hour = new Date().getHours();
+  const tod = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const prompts = [
+    `${tod}, ${name}.`,
+    `${tod}, ${name} — what's on your mind today?`,
+    `Welcome, ${name} — what can I help with?`,
+    `Hey ${name}, what are we working on?`,
+    `${name}, how can I help you today?`,
+    `Ready when you are, ${name}.`,
+    `Where should we begin, ${name}?`
+  ];
+  el.textContent = prompts[Math.floor(Math.random() * prompts.length)];
+}
+
 function applyAuthState(user) {
   state.user = user;
   state.role = user ? user.role : 'STUDENT';
@@ -612,6 +631,7 @@ function applyAuthState(user) {
     $('#userBadge').textContent = `${user.display_name} · ${user.role}`;
     $('#userBadge').className = `role-badge ${user.role.toLowerCase()}`;
     $('#activeRoleLabel').textContent = ROLE_LABELS[user.role] || user.role;
+    updateHeroGreeting(user);
     if (!isAdmin && (location.hash.startsWith('#/audit') || location.hash.startsWith('#/review') || location.hash.startsWith('#/users'))) location.hash = '#/';
     route(); refreshAll();
   } else {
