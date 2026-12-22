@@ -505,6 +505,7 @@ async function handleFiles(files) {
     lifecycle: $('#metaLifecycle').value,
     access_scope: $('#metaScope').value
   };
+  let anyUploaded = false;
   for (const file of files) {
     const li = queueItem(file), ext = extOf(file.name);
     const fail = msg => { li.classList.add('fail'); setStage(li, 'upload', 100, msg); $('.q-state', li).style.color = 'var(--err)'; toast(`${file.name}: ${msg}`, 'err'); };
@@ -522,14 +523,16 @@ async function handleFiles(files) {
       li.classList.add('done'); setStage(li, 'done', 100, `Indexed (${doc.pageCount} page${doc.pageCount === 1 ? '' : 's'})`);
       $('.q-state', li).style.color = 'var(--ok)';
       toast(`${file.name} indexed in ${DOMAIN_LABELS[meta.domain]}`);
-      state.docs = await api.list().catch(() => [doc, ...state.docs]);
-      renderStats(); renderTables();
-      if (state.query) runSearch(state.query);
+      anyUploaded = true;
     } catch (e) {
       fail(e.message || 'Upload failed');
-      state.docs = await api.list().catch(() => state.docs);
-      renderStats(); renderTables();
+      anyUploaded = true;
     }
+  }
+  if (anyUploaded) {
+    state.docs = await api.list().catch(() => state.docs);
+    renderStats(); renderTables();
+    if (state.query) runSearch(state.query);
   }
 }
 

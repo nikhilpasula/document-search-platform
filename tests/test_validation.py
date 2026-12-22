@@ -6,6 +6,7 @@ from config import Config
 from utils.validators import (
     ValidationError,
     sanitize_filename,
+    validate_dynamodb_item_size,
     validate_extracted_text_size,
     validate_upload_file,
 )
@@ -59,4 +60,11 @@ def test_reject_oversized_extracted_text():
     too_long = "x" * (Config.MAX_EXTRACTED_TEXT_BYTES + 1)
     with pytest.raises(ValidationError) as exc:
         validate_extracted_text_size(too_long, too_long.lower())
+    assert exc.value.status_code == 422
+
+
+def test_reject_oversized_dynamodb_item():
+    big_item = {"extracted_text": "x" * Config.MAX_DYNAMODB_ITEM_BYTES}
+    with pytest.raises(ValidationError) as exc:
+        validate_dynamodb_item_size(big_item)
     assert exc.value.status_code == 422

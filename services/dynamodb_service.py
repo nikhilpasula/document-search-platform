@@ -166,7 +166,9 @@ def list_audit_logs(limit: int = 50) -> List[Dict[str, Any]]:
     """Retrieve recent audit trail events from DynamoDB."""
     table = _get_table()
     scan_kwargs: Dict[str, Any] = {
-        "FilterExpression": Attr("record_type").eq("AUDIT")
+        "FilterExpression": Attr("record_type").eq("AUDIT"),
+        "ProjectionExpression": "document_id, event_type, actor_role, target_id, target_name, details, #ts",
+        "ExpressionAttributeNames": {"#ts": "timestamp"},
     }
     items: List[Dict[str, Any]] = []
     try:

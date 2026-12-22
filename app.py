@@ -2,9 +2,10 @@
 
 from datetime import datetime, timezone
 import logging
+import time
 import uuid
 
-from flask import Flask, jsonify, redirect, render_template, request, session
+from flask import Flask, g, jsonify, redirect, render_template, request, session
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from config import Config
@@ -132,11 +133,18 @@ def create_app() -> Flask:
             500,
         )
 
+    @app.before_request
+    def start_timer():
+        g.start_time = time.monotonic()
+
     @app.after_request
     def add_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if hasattr(g, "start_time") and not request.path.startswith("/static/"):
+            elapsed_ms = round((time.monotonic() - g.start_time) * 1000, 1)
+            logger.info("%s %s -> %s (%.1f ms)", request.method, request.path, response.status_code, elapsed_ms)
         return response
 
     @app.get("/")
