@@ -75,6 +75,7 @@ def client(monkeypatch):
     monkeypatch.setattr(app_module, "upload_document", fake_upload_document)
     monkeypatch.setattr(app_module, "delete_document", fake_delete_document)
     monkeypatch.setattr(app_module, "generate_download_url", fake_generate_download_url)
+    monkeypatch.setattr(app_module, "delete_document_record", lambda doc_id: fake_db.pop(doc_id, None))
 
     flask_app = app_module.create_app()
     flask_app.config["TESTING"] = True
@@ -158,6 +159,13 @@ def test_upload_search_and_download_workflow(client):
     assert "https://example-s3.local/uploads/" in dl_res.get_json()["download_url"]
     assert len(fake_s3) == 3
     assert len(fake_db) == 3
+
+    # 6. Delete document
+    del_res = test_client.delete(f"/api/documents/{doc_id}")
+    assert del_res.status_code == 200
+    assert del_res.get_json()["success"] is True
+    assert doc_id not in fake_db
+    assert len(fake_s3) == 2
 
 
 def test_corrupt_pdf_marks_failed_and_cleans_s3(client):

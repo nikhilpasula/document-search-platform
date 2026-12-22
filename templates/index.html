@@ -706,12 +706,48 @@ function renderTables() {
 }
 const emptyLibrary = () => `<div class="empty" style="border:0"><div class="ic">${ic('file', 22)}</div><h3>No documents yet</h3><p>Upload your first PDF or text file to start searching its contents.</p><button class="btn btn-primary" data-goto-upload>Upload a document</button></div>`;
 
+/* ─── Search History (frequent + recent) ─── */
+const HISTORY_KEY = 'docsearch_search_history_v1';
+function loadSearchHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+}
+function recordSearchTerm(query) {
+  const term = String(query || '').trim().toLowerCase();
+  if (!term) return;
+  const history = loadSearchHistory();
+  const existing = history.find(item => item.term === term);
+  if (existing) {
+    existing.count += 1;
+    existing.lastSearched = Date.now();
+  } else {
+    history.push({ term, count: 1, lastSearched: Date.now() });
+  }
+  history.sort((a, b) => b.count - a.count || b.lastSearched - a.lastSearched);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 20))); } catch {}
+  renderSuggestions();
+}
+function renderSuggestions() {
+  const row = $('#tryRow');
+  if (!row) return;
+  const history = loadSearchHistory();
+  const hasHistory = history.length > 0;
+  const terms = hasHistory
+    ? history.slice(0, 5).map(item => item.term)
+    : CONFIG.suggestions;
+  row.innerHTML = `<span>${hasHistory ? 'Recent & frequent' : 'Try'}</span>` +
+    terms.map(t => `<button type="button">${esc(t)}</button>`).join('');
+}
+
 /* ─── Search ─── */
 let searchSeq = 0;
-async function runSearch(q, { scroll = false } = {}) {
+async function runSearch(q, { scroll = false, record = false } = {}) {
   state.query = q.trim();
   const box = $('#results');
   if (!state.query) { state.results = null; box.hidden = true; box.innerHTML = ''; return; }
+  if (record) recordSearchTerm(state.query);
   const seq = ++searchSeq, t0 = performance.now();
   box.hidden = false;
   box.innerHTML = `<div class="results-head"><div><h2>Searching…</h2></div></div><div class="result-list">${skeletonRows(2).replace(/sk-row/g, 'sk-row card')}</div>`;
@@ -887,15 +923,15 @@ function route() {
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 $('#modKey').textContent = isMac ? '⌘' : 'Ctrl';
 
-$('#searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch($('#q').value, { scroll: true }); });
+$('#searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch($('#q').value, { scroll: true, record: true }); });
 const liveSearch = debounce(v => { if (v.trim().length >= 3 || !v.trim()) runSearch(v); }, 420);
 $('#q').addEventListener('input', e => liveSearch(e.target.value));
 $$('[data-type]').forEach(b => b.addEventListener('click', () => {
   state.type = b.dataset.type; $$('[data-type]').forEach(x => x.setAttribute('aria-pressed', x === b));
   if (state.query) runSearch(state.query);
 }));
-$('#tryRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#q').value = b.textContent; runSearch(b.textContent, { scroll: true }); });
-CONFIG.suggestions.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; $('#tryRow').appendChild(b); });
+$('#tryRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#q').value = b.textContent; runSearch(b.textContent, { scroll: true, record: true }); });
+renderSuggestions();
 
 $('#results').addEventListener('click', e => {
   if (e.target.closest('#clearSearch')) { $('#q').value = ''; runSearch(''); $('#q').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
