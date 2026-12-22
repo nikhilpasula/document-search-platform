@@ -1,4 +1,4 @@
-"""Application-level authentication, rate limiting, and demo user store."""
+"""Application-level authentication, rate limiting, and CampusSearch demo accounts."""
 
 import os
 import time
@@ -12,29 +12,35 @@ _FAILED_ATTEMPTS: Dict[str, List[float]] = {}
 
 
 def _build_demo_users() -> Dict[str, Dict[str, str]]:
-    """Create demo user accounts from environment variables or safe prototype defaults."""
+    """Create Student, Faculty, and Admin accounts from env vars or pilot defaults."""
     admin_pw = os.getenv("ADMIN_PASSWORD", "Admin@123")
-    clinician_pw = os.getenv("CLINICIAN_PASSWORD", "Clinic@123")
-    user_pw = os.getenv("USER_PASSWORD", "User@123")
+    faculty_pw = os.getenv("FACULTY_PASSWORD", "Faculty@123")
+    student_pw = os.getenv("STUDENT_PASSWORD", "Student@123")
 
     return {
         "admin": {
             "username": "admin",
-            "display_name": "Admin Officer",
-            "role": "admin",
+            "display_name": "Academic Admin",
+            "role": "ADMIN",
             "password_hash": generate_password_hash(admin_pw),
         },
-        "clinician": {
-            "username": "clinician",
-            "display_name": "Dr. Sarah (Clinician)",
-            "role": "clinician",
-            "password_hash": generate_password_hash(clinician_pw),
+        "faculty": {
+            "username": "faculty",
+            "display_name": "Prof. Rao (CSE)",
+            "role": "FACULTY",
+            "password_hash": generate_password_hash(faculty_pw),
         },
-        "user": {
-            "username": "user",
-            "display_name": "Staff Member",
-            "role": "user",
-            "password_hash": generate_password_hash(user_pw),
+        "faculty2": {
+            "username": "faculty2",
+            "display_name": "Prof. Meera (IT)",
+            "role": "FACULTY",
+            "password_hash": generate_password_hash(faculty_pw),
+        },
+        "student": {
+            "username": "student",
+            "display_name": "Nikhil (B.Tech CSE)",
+            "role": "STUDENT",
+            "password_hash": generate_password_hash(student_pw),
         },
     }
 

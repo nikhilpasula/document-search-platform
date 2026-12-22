@@ -1,53 +1,42 @@
-"""Case-insensitive AND keyword search, domain filtering, and PDF page citations."""
+"""CampusSearch academic keyword search, deterministic ranking, and page excerpts."""
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional
+import unicodedata
 
 from services.dynamodb_service import list_documents
-from utils.validators import ValidationError, is_authorized
+from utils.validators import ValidationError, can_view_document
+
+
+def normalize_for_match(text: str) -> str:
+    """NFKC + casefold normalization for matching without storing duplicate text."""
+    return unicodedata.normalize("NFKC", text or "").casefold()
 
 
 def parse_keywords(query: str) -> List[str]:
-    """Validate and split a search query into lowercase keyword tokens."""
-    cleaned = (query or "").strip().lower()
-    if not cleaned:
-        raise ValidationError("Search query cannot be empty.", 400)
-    return [token for token in cleaned.split() if token]
+    """Validate query (1-150 chars, max 12 distinct terms) and split on whitespace."""
+    trimmed = (query or "").strip()
+    if not trimmed:
+        raise ValidationError("Search query cannot be empty.", 400, "INVALID_QUERY")
+    if len(trimmed) > 150:
+        raise ValidationError("Search query must be 150 characters or fewer.", 400, "INVALID_QUERY")
+
+    seen = []
+    for raw_tok in normalize_for_match(trimmed).split():
+        if raw_tok and raw_tok not in seen:
+            seen.append(raw_tok)
+    if not seen:
+        raise ValidationError("Search query cannot be empty.", 400, "INVALID_QUERY")
+    if len(seen) > 12:
+        raise ValidationError("Search query supports at most 12 distinct terms.", 400, "INVALID_QUERY")
+    return seen
 
 
 def match_keywords(text: str, keywords: List[str]) -> bool:
     """Return True if every keyword appears in text (case-insensitive AND)."""
     if not keywords:
         return False
-    lowered = (text or "").lower()
-    return all(keyword.lower() in lowered for keyword in keywords)
-
-
-def find_matched_pages(
-    pages: List[Dict[str, Any]], keywords: List[str]
-) -> Tuple[List[int], str]:
-    """Identify which PDF pages contain query keywords and return best page text."""
-    if not pages or not keywords:
-        return [], ""
-
-    all_match_pages: List[int] = []
-    any_match_pages: List[int] = []
-    best_text = ""
-
-    for entry in pages:
-        page_num = int(entry.get("page", 0))
-        page_text = str(entry.get("text", ""))
-        lowered = page_text.lower()
-        if all(k.lower() in lowered for k in keywords):
-            all_match_pages.append(page_num)
-            if not best_text:
-                best_text = page_text
-        elif any(k.lower() in lowered for k in keywords):
-            any_match_pages.append(page_num)
-            if not best_text:
-                best_text = page_text
-
-    matched = all_match_pages if all_match_pages else any_match_pages
-    return sorted(set(p for p in matched if p > 0)), best_text
+    lowered = normalize_for_match(text)
+    return all(normalize_for_match(k) in lowered for k in keywords)
 
 
 def generate_snippet(text: str, keywords: List[str], window: int = 180) -> str:
@@ -78,97 +67,182 @@ def generate_snippet(text: str, keywords: List[str], window: int = 180) -> str:
     return f"{prefix}{text[start:end].strip()}{suffix}"
 
 
-def _matches_filters(
-    doc: Dict[str, Any],
-    file_type: str = "",
-    domain: str = "",
-    department: str = "",
-    lifecycle: str = "",
-    reference_id: str = "",
-) -> bool:
-    """Check whether a document satisfies all optional healthcare metadata filters."""
-    if file_type in {"pdf", "txt"} and doc.get("file_type", "").lower() != file_type:
-        return False
-    if domain and domain != "all" and doc.get("domain", "clinical_sops").lower() != domain:
-        return False
-    if department and department != "all":
-        if doc.get("department", "").lower() != department:
+def _build_excerpts_and_score(
+    doc: Dict[str, Any], keywords: List[str]
+) -> Optional[Dict[str, Any]]:
+    """Compute deterministic CampusSearch score, match_type, and up to 3 excerpts."""
+    title = str(doc.get("title") or doc.get("filename") or "")
+    tags = [str(t) for t in (doc.get("tags") or [])]
+    pages = doc.get("pages") or []
+
+    title_norm = normalize_for_match(title)
+    meta_norm = normalize_for_match(" ".join([title, *tags]))
+
+    page_norms = [normalize_for_match(str(p.get("text", ""))) for p in pages]
+    combined_norm = " ".join([meta_norm, *page_norms])
+
+    if not all(term in combined_norm for term in keywords):
+        return None
+
+    all_pages_norm = " ".join(page_norms)
+    distinct_terms_in_pages = sum(1 for term in keywords if term in all_pages_norm)
+
+    single_page_full_hits = []
+    partial_page_hits = []
+    for entry, p_norm in zip(pages, page_norms):
+        page_no = entry.get("page_no")
+        page_no_int = int(page_no) if page_no is not None else None
+        raw_text = str(entry.get("text", ""))
+        if all(term in p_norm for term in keywords):
+            single_page_full_hits.append((page_no_int, raw_text))
+        elif any(term in p_norm for term in keywords):
+            partial_page_hits.append((page_no_int, raw_text))
+
+    excerpts: List[Dict[str, Any]] = []
+    for page_no_int, raw_text in (single_page_full_hits + partial_page_hits)[:3]:
+        excerpts.append(
+            {
+                "page_no": page_no_int,
+                "text": generate_snippet(raw_text, keywords, window=200),
+            }
+        )
+
+    if excerpts:
+        match_type = "content"
+        cross_page = len(single_page_full_hits) == 0 and len(keywords) > 1
+    else:
+        match_type = "metadata_only"
+        cross_page = False
+
+    score = (
+        (5 if all(term in title_norm for term in keywords) else 0)
+        + (3 if single_page_full_hits else 0)
+        + min(3, distinct_terms_in_pages)
+    )
+
+    return {
+        "score": score,
+        "match_type": match_type,
+        "cross_page": cross_page,
+        "excerpts": excerpts,
+    }
+
+
+def _exact_filters_match(doc: Dict[str, Any], filters: Dict[str, Any]) -> bool:
+    if filters.get("file_type") in {"pdf", "txt"}:
+        if doc.get("file_type", "").lower() != filters["file_type"]:
             return False
-    if lifecycle and lifecycle != "all":
-        if doc.get("lifecycle", "approved").lower() != lifecycle:
+    if filters.get("branch") and filters["branch"] != "ALL":
+        if doc.get("branch", "").upper() != filters["branch"]:
             return False
-    if reference_id:
-        doc_ref = doc.get("reference_id", "").lower()
-        if reference_id not in doc_ref:
+    if filters.get("semester") not in (None, "", "ALL"):
+        try:
+            if int(doc.get("semester", -1)) != int(filters["semester"]):
+                return False
+        except (TypeError, ValueError):
+            return False
+    if filters.get("subject_code") and filters["subject_code"] != "ALL":
+        if doc.get("subject_code", "").upper() != filters["subject_code"]:
+            return False
+    if filters.get("document_category") and filters["document_category"] != "ALL":
+        if doc.get("document_category", "").upper() != filters["document_category"]:
+            return False
+    if filters.get("academic_year") and filters["academic_year"] != "ALL":
+        if doc.get("academic_year", "") != filters["academic_year"]:
+            return False
+    if filters.get("unit") not in (None, "", "ALL"):
+        try:
+            if doc.get("unit") is None or int(doc["unit"]) != int(filters["unit"]):
+                return False
+        except (TypeError, ValueError):
             return False
     return True
 
 
 def search_documents(
     query: str,
-    file_type: str = "",
-    domain: str = "",
-    department: str = "",
-    lifecycle: str = "",
-    reference_id: str = "",
-    role: str = "admin",
+    filters: Optional[Dict[str, Any]] = None,
+    user: Optional[Dict[str, str]] = None,
+    page: int = 1,
+    page_size: int = 20,
+    include_unpublished: bool = False,
 ) -> Dict[str, Any]:
-    """Search authorized COMPLETED documents for all query keywords and filters."""
+    """Search authorized CampusSearch documents with deterministic ranking and pagination."""
     keywords = parse_keywords(query)
-    completed_docs = list_documents(status_filter="COMPLETED")
+    raw_filters = filters or {}
+    norm_filters = {
+        "file_type": str(raw_filters.get("file_type") or "").strip().lower(),
+        "branch": str(raw_filters.get("branch") or "").strip().upper(),
+        "semester": raw_filters.get("semester"),
+        "subject_code": str(raw_filters.get("subject_code") or "").strip().upper(),
+        "document_category": str(raw_filters.get("document_category") or "").strip().upper(),
+        "academic_year": str(raw_filters.get("academic_year") or "").strip(),
+        "unit": raw_filters.get("unit"),
+    }
 
-    norm_type = (file_type or "").strip().lower()
-    norm_domain = (domain or "").strip().lower()
-    norm_dept = (department or "").strip().lower()
-    norm_life = (lifecycle or "").strip().lower()
-    norm_ref = (reference_id or "").strip().lower()
-
+    all_docs = list_documents(include_pages=True)
     matches: List[Dict[str, Any]] = []
-    for doc in completed_docs:
-        if not is_authorized(role, doc.get("access_scope", "internal_staff")):
-            continue
-        if not _matches_filters(doc, norm_type, norm_domain, norm_dept, norm_life, norm_ref):
+
+    for doc in all_docs:
+        ext_status = doc.get("extraction_status", "COMPLETED")
+        pub_status = doc.get("publication_status", "PUBLISHED")
+        if include_unpublished:
+            if not can_view_document(user, doc):
+                continue
+        else:
+            if ext_status != "COMPLETED" or pub_status != "PUBLISHED":
+                continue
+            if user and not can_view_document(user, doc):
+                continue
+
+        if not _exact_filters_match(doc, norm_filters):
             continue
 
-        # Allow matching across extracted text + key metadata (title, reference_id, department)
-        combined_searchable = " ".join(
-            [
-                doc.get("searchable_text", ""),
-                doc.get("title", "").lower(),
-                doc.get("reference_id", "").lower(),
-                doc.get("department", "").lower(),
-                doc.get("filename", "").lower(),
-            ]
-        )
-        if not match_keywords(combined_searchable, keywords):
+        scored = _build_excerpts_and_score(doc, keywords)
+        if not scored:
             continue
 
-        matched_pages, best_page_text = find_matched_pages(doc.get("pages", []), keywords)
-        preview_source = best_page_text or doc.get("extracted_text", "")
         matches.append(
             {
                 "document_id": doc["document_id"],
-                "filename": doc.get("filename", ""),
                 "title": doc.get("title") or doc.get("filename", ""),
+                "filename": doc.get("filename", ""),
                 "file_type": doc.get("file_type", ""),
                 "file_size": int(doc.get("file_size", 0)),
+                "branch": doc.get("branch", "CSE"),
+                "semester": int(doc.get("semester", 5)),
+                "subject_code": doc.get("subject_code", "CN"),
+                "subject_name": doc.get("subject_name", "Computer Networks"),
+                "document_category": doc.get("document_category", "LECTURE_NOTES"),
+                "academic_year": doc.get("academic_year", "2025-2026"),
+                "unit": int(doc["unit"]) if doc.get("unit") is not None else None,
+                "tags": doc.get("tags") or [],
+                "page_count": int(doc.get("page_count", 0)),
                 "uploaded_at": doc.get("uploaded_at", ""),
-                "domain": doc.get("domain", "clinical_sops"),
-                "department": doc.get("department", "General Operations"),
-                "version": doc.get("version", "v1.0"),
-                "lifecycle": doc.get("lifecycle", "approved"),
-                "reference_id": doc.get("reference_id", ""),
-                "access_scope": doc.get("access_scope", "internal_staff"),
-                "matched_pages": matched_pages,
-                "snippet": generate_snippet(preview_source, keywords),
+                "publication_status": pub_status,
+                "score": scored["score"],
+                "match_type": scored["match_type"],
+                "cross_page": scored["cross_page"],
+                "excerpts": scored["excerpts"],
             }
         )
 
+    matches.sort(key=lambda d: d["document_id"])
+    matches.sort(key=lambda d: d["uploaded_at"], reverse=True)
+    matches.sort(key=lambda d: d["score"], reverse=True)
+
+    total = len(matches)
+    page_num = max(1, int(page or 1))
+    start = (page_num - 1) * page_size
+    paginated = matches[start : start + page_size]
+
     result: Dict[str, Any] = {
         "query": query.strip(),
-        "total_results": len(matches),
-        "documents": matches,
+        "page": page_num,
+        "page_size": page_size,
+        "total_results": total,
+        "documents": paginated,
     }
-    if not matches:
+    if not paginated:
         result["message"] = "No matching documents found."
     return result

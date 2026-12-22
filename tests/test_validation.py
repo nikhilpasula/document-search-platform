@@ -1,4 +1,4 @@
-"""Tests for file, size, and filename validation."""
+"""Tests for file, size, and CampusSearch academic taxonomy validation."""
 
 import pytest
 
@@ -6,6 +6,7 @@ from config import Config
 from utils.validators import (
     ValidationError,
     sanitize_filename,
+    validate_academic_metadata,
     validate_dynamodb_item_size,
     validate_extracted_text_size,
     validate_upload_file,
@@ -57,14 +58,50 @@ def test_reject_oversized_file():
 
 
 def test_reject_oversized_extracted_text():
-    too_long = "x" * (Config.MAX_EXTRACTED_TEXT_BYTES + 1)
+    pages = [{"page_no": 1, "text": "x" * (Config.MAX_EXTRACTED_TEXT_BYTES + 1)}]
     with pytest.raises(ValidationError) as exc:
-        validate_extracted_text_size(too_long, too_long.lower())
+        validate_extracted_text_size(pages)
     assert exc.value.status_code == 422
 
 
 def test_reject_oversized_dynamodb_item():
-    big_item = {"extracted_text": "x" * Config.MAX_DYNAMODB_ITEM_BYTES}
+    big_item = {"pages": [{"page_no": 1, "text": "x" * Config.MAX_DYNAMODB_ITEM_BYTES}]}
     with pytest.raises(ValidationError) as exc:
         validate_dynamodb_item_size(big_item)
     assert exc.value.status_code == 422
+
+
+def test_academic_metadata_validation():
+    meta = validate_academic_metadata(
+        {
+            "title": "CN Unit IV Notes",
+            "branch": "cse",
+            "semester": "5",
+            "subject_code": "cn",
+            "document_category": "lecture_notes",
+            "academic_year": "2025-2026",
+            "unit": "4",
+            "tags": "TCP, congestion control",
+        }
+    )
+    assert meta["branch"] == "CSE"
+    assert meta["subject_name"] == "Computer Networks"
+    assert meta["semester"] == 5
+    assert meta["unit"] == 4
+    assert meta["tags"] == ["TCP", "congestion control"]
+
+    # General circular allows semester 0
+    circ = validate_academic_metadata(
+        {
+            "title": "Exam Schedule",
+            "branch": "GENERAL",
+            "subject_code": "GENERAL",
+            "document_category": "CIRCULAR",
+            "semester": "0",
+            "academic_year": "2025-2026",
+        }
+    )
+    assert circ["semester"] == 0
+
+    with pytest.raises(ValidationError):
+        validate_academic_metadata({"title": "Bad Year", "academic_year": "2025-2027"})

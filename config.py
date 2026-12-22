@@ -11,9 +11,10 @@ class Config:
     DYNAMODB_TABLE = os.getenv("DYNAMODB_TABLE", "Documents")
 
     # Upload & extraction limits (configurable via env vars)
-    MAX_FILE_SIZE_BYTES = int(os.getenv("MAX_FILE_SIZE_BYTES", 5 * 1024 * 1024))  # 5 MB
-    MAX_CONTENT_LENGTH = MAX_FILE_SIZE_BYTES + 1024 * 1024  # +1 MB multipart overhead
+    MAX_FILE_SIZE_BYTES = int(os.getenv("MAX_FILE_SIZE_BYTES", 5 * 1024 * 1024))  # 5 MiB
+    MAX_CONTENT_LENGTH = MAX_FILE_SIZE_BYTES + 1024 * 1024  # +1 MiB multipart overhead
     MAX_EXTRACTED_TEXT_BYTES = int(os.getenv("MAX_EXTRACTED_TEXT_BYTES", 128 * 1024))  # 128 KiB
+    MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", 100))
     MAX_DYNAMODB_ITEM_BYTES = 400 * 1024  # AWS DynamoDB hard limit: 400 KB
 
     ALLOWED_EXTENSIONS = {"pdf", "txt"}

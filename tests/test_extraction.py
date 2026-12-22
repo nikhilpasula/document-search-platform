@@ -18,14 +18,14 @@ SAMPLES_DIR = Path(__file__).resolve().parent.parent / "sample_documents"
 
 
 def test_extract_sample_txt():
-    content = (SAMPLES_DIR / "python_notes.txt").read_bytes()
+    content = (SAMPLES_DIR / "os_deadlocks_notes.txt").read_bytes()
     text = extract_txt_text(content)
-    assert "Flask" in text
-    assert "Boto3" in text
+    assert "deadlock" in text.lower()
+    assert "Banker" in text
 
 
 def test_extract_sample_pdfs():
-    for pdf_name in ("aws_notes.pdf", "security_report.pdf"):
+    for pdf_name in ("cn_unit4_tcp_congestion.pdf", "cn_question_paper_2025.pdf"):
         content = (SAMPLES_DIR / pdf_name).read_bytes()
         text = extract_text(content, "pdf")
         assert len(clean_text(text)) > 20

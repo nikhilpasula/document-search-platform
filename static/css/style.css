@@ -204,8 +204,8 @@
   .ftile.txt { color: var(--txt); background: var(--txt-bg); }
   .ftile::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; background: linear-gradient(225deg, var(--surface) 50%, rgba(0,0,0,0.07) 50%); border-bottom-left-radius: 4px; border-top-right-radius: 8px; }
   .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
-  .badge.indexed, .badge.approved { color: var(--ok); background: var(--ok-bg); }
-  .badge.processing, .badge.under_review, .badge.draft { color: var(--warn); background: var(--warn-bg); }
+  .badge.indexed, .badge.approved, .badge.published { color: var(--ok); background: var(--ok-bg); }
+  .badge.processing, .badge.under_review, .badge.draft, .badge.pending_review, .badge.returned { color: var(--warn); background: var(--warn-bg); }
   .badge.failed { color: var(--err); background: var(--err-bg); }
   .badge.archived, .badge.domain { color: var(--ink-2); background: var(--surface-2); }
   .badge.ref { color: var(--teal); background: var(--txt-bg); font-family: 'JetBrains Mono', monospace; }

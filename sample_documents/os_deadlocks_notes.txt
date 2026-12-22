@@ -1,0 +1,5 @@
+Operating Systems - Unit III: Deadlocks
+B.Tech CSE | Semester 5 | Subject: Operating Systems (OS)
+A deadlock occurs when a set of processes are blocked because each process holds a resource and waits for another resource.
+Four Coffman conditions: Mutual Exclusion, Hold and Wait, No Preemption, Circular Wait.
+Banker's Algorithm is used for deadlock avoidance by checking safe sequences before resource allocation.

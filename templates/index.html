@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DocSearch Healthcare — Unified Clinical & Operational Document Portal</title>
-<meta name="description" content="Upload healthcare SOPs, synthetic records, equipment manuals, and compliance documents to S3 and search every page via DynamoDB." />
+<title>CampusSearch — Academic Document Discovery &amp; Keyword Search</title>
+<meta name="description" content="Search lecture notes, question papers, and academic resources across subjects, semesters, and exact PDF pages." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300..500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -14,20 +14,21 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="safety-bar">
-  <strong>Healthcare Prototype Notice:</strong> Use strictly fictional or non-sensitive sample documents (e.g. <span class="mono">DEMO-P001</span>). Not a clinical EHR, diagnostic, or treatment system.
+  <strong>CampusSearch Pilot:</strong> Authorized academic materials only (B.Tech CSE · Computer Networks &amp; core courses). Not an LMS or exam prediction tool.
 </div>
 
 <header class="nav">
   <div class="container nav-inner">
-    <a class="brand" href="#/" aria-label="DocSearch Healthcare home">
-      <span class="brand-mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
-      <span>DocSearch</span>
-      <span class="brand-tag">HEALTHCARE</span>
+    <a class="brand" href="#/" aria-label="CampusSearch home">
+      <span class="brand-mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+      <span>CampusSearch</span>
+      <span class="brand-tag">ACADEMIC</span>
     </a>
     <nav aria-label="Primary">
       <ul class="nav-links" id="navLinks" hidden>
-        <li><a href="#/" data-route="home">Home</a></li>
-        <li><a href="#/documents" data-route="documents">Documents</a></li>
+        <li><a href="#/" data-route="home">Search</a></li>
+        <li><a href="#/library" data-route="library">Library</a></li>
+        <li id="navReviewItem" hidden><a href="#/review" data-route="review">Review Queue</a></li>
         <li id="navAuditItem" hidden><a href="#/audit" data-route="audit">Audit Log</a></li>
       </ul>
     </nav>
@@ -46,11 +47,11 @@
 
 <section id="landingView" class="container" style="padding-top:16px">
   <section class="hero on-dark" style="padding:72px 32px 76px">
-    <span class="eyebrow"><span class="dot"></span> Unified Healthcare Document Portal · S3 + DynamoDB + IAM</span>
-    <h1>Find the clinical answer, <em>down to the page.</em></h1>
-    <p class="hero-lead">Upload hospital SOPs, synthetic patient records, equipment manuals, and compliance evidence. Search every page in milliseconds with role-scoped access.</p>
+    <span class="eyebrow"><span class="dot"></span> Academic Document Discovery · EC2 + S3 + DynamoDB + IAM</span>
+    <h1>Find the topic, <em>down to the page.</em></h1>
+    <p class="hero-lead">Centralize lecture notes, previous question papers, and question banks. Search every PDF page by keyword, subject, and semester in seconds.</p>
     <div class="hero-actions">
-      <button class="btn btn-primary btn-lg" id="heroSignInBtn" type="button">Sign in to Portal <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button class="btn btn-primary btn-lg" id="heroSignInBtn" type="button">Sign in to CampusSearch <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       <a class="btn btn-lg btn-hero-ghost" href="#howItWorks">How it works</a>
     </div>
   </section>
@@ -58,18 +59,18 @@
   <section id="howItWorks" class="landing-grid" aria-label="Core capabilities">
     <div class="landing-card">
       <span class="stat-ic ok">1</span>
-      <h3>Exact PDF Page Citations</h3>
-      <p>Every PDF page is indexed individually so search results cite the exact page number and show highlighted context snippets.</p>
+      <h3>Page-Level Academic Search</h3>
+      <p>Search across lecture notes and question papers by subject, semester, unit, and exact 1-based PDF page citations.</p>
     </div>
     <div class="landing-card">
       <span class="stat-ic warn">2</span>
-      <h3>Role-Based Access Control</h3>
-      <p>Server-enforced sessions separate Admin, Clinician, and Staff User visibility across clinical, operational, and public scopes.</p>
+      <h3>Faculty Upload &amp; Admin Review</h3>
+      <p>Faculty uploads start in Pending Review; Administrators verify and publish materials before students can access them.</p>
     </div>
     <div class="landing-card">
       <span class="stat-ic neutral">3</span>
       <h3>Private S3 &amp; Audit Trail</h3>
-      <p>Originals stay private in Amazon S3 with short-lived presigned downloads, while every upload, search, and access event is logged in DynamoDB.</p>
+      <p>Originals stay private in Amazon S3 with authorized downloads, while every upload, moderation, and search is logged in DynamoDB.</p>
     </div>
   </section>
 </section>
@@ -79,12 +80,12 @@
     <button class="btn btn-ghost btn-icon auth-close" id="closeSignInBtn" type="button" aria-label="Close sign in">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
-    <h1 id="authTitle">Sign in to <em>DocSearch</em></h1>
-    <p class="sub">Role-based access controls which documents, uploads, and audit logs you can access.</p>
+    <h1 id="authTitle">Sign in to <em>CampusSearch</em></h1>
+    <p class="sub">Provisioned Student, Faculty, and Administrator accounts.</p>
     <form class="auth-form" id="loginForm">
       <div class="field">
         <label for="loginUser">Username</label>
-        <input id="loginUser" type="text" autocomplete="username" required placeholder="admin, clinician, or user" />
+        <input id="loginUser" type="text" autocomplete="username" required placeholder="student, faculty, or admin" />
       </div>
       <div class="field">
         <label for="loginPass">Password</label>
@@ -94,16 +95,16 @@
       <button class="btn btn-primary" type="submit" id="loginBtn">Sign in</button>
     </form>
     <div class="demo-accounts">
-      <small>Quick-fill demo accounts (enforced on server):</small>
+      <small>Pilot demo accounts (enforced on server):</small>
       <div class="demo-btns">
         <button type="button" class="demo-btn" data-demo-user="admin" data-demo-pass="Admin@123">
-          <span><strong>Admin</strong> — All docs, Upload, Delete, Audit Log</span><span class="mono">admin</span>
+          <span><strong>Admin</strong> — Publish, Return, Archive, Audit Log</span><span class="mono">admin</span>
         </button>
-        <button type="button" class="demo-btn" data-demo-user="clinician" data-demo-pass="Clinic@123">
-          <span><strong>Clinician</strong> — Synthetic Patient + SOPs, Upload</span><span class="mono">clinician</span>
+        <button type="button" class="demo-btn" data-demo-user="faculty" data-demo-pass="Faculty@123">
+          <span><strong>Faculty</strong> — Upload notes, Resubmit returned</span><span class="mono">faculty</span>
         </button>
-        <button type="button" class="demo-btn" data-demo-user="user" data-demo-pass="User@123">
-          <span><strong>User</strong> — Public &amp; Internal SOPs (Read-only)</span><span class="mono">user</span>
+        <button type="button" class="demo-btn" data-demo-user="student" data-demo-pass="Student@123">
+          <span><strong>Student</strong> — Search &amp; download published</span><span class="mono">student</span>
         </button>
       </div>
     </div>
@@ -111,45 +112,66 @@
 </section>
 
 <main id="main" hidden>
-  <!-- ═════════ HOME ═════════ -->
+  <!-- ═════════ SEARCH & UPLOAD ═════════ -->
   <div data-page="home">
     <div class="container">
       <section class="hero on-dark" aria-labelledby="heroTitle">
-        <span class="eyebrow"><span class="dot"></span> Unified Healthcare Document Portal · S3 + DynamoDB + IAM</span>
-        <h1 id="heroTitle">Find the clinical answer, <em>down to the page.</em></h1>
-        <p class="hero-lead">Index hospital SOPs, synthetic patient &amp; lab records, biomedical manuals, and compliance evidence with role-scoped access and exact PDF page citations.</p>
+        <span class="eyebrow"><span class="dot"></span> CampusSearch · B.Tech Academic Discovery</span>
+        <h1 id="heroTitle">Find the topic, <em>down to the page.</em></h1>
+        <p class="hero-lead">Search published lecture notes, question papers, and question banks by keyword, branch, semester, subject, and year.</p>
 
         <form class="composer" id="searchForm" role="search" autocomplete="off">
           <div class="composer-row">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <label class="sr-only" for="q">Search healthcare documents</label>
-            <input id="q" name="q" type="search" placeholder="Search SOPs, synthetic IDs (DEMO-P001), equipment, or claims…" spellcheck="false" />
+            <label class="sr-only" for="q">Search academic documents</label>
+            <input id="q" name="q" type="search" placeholder='Search e.g. "TCP congestion control", deadlocks, normalization…' spellcheck="false" />
             <span class="kbd" aria-hidden="true" title="Press / to focus">/</span>
             <button class="btn btn-primary btn-lg" type="submit"><span class="btn-label">Search</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           </div>
           <div class="composer-foot">
-            <span class="label">Type</span>
-            <button class="pill" type="button" data-type="all" aria-pressed="true">All</button>
-            <button class="pill" type="button" data-type="pdf" aria-pressed="false">PDF</button>
-            <button class="pill" type="button" data-type="txt" aria-pressed="false">TXT</button>
-            <select class="mini-select" id="searchDomain" aria-label="Filter by healthcare domain">
-              <option value="all">All domains</option>
-              <option value="patient_records">Patient &amp; Diagnostic (Synthetic)</option>
-              <option value="clinical_sops">Policies &amp; Clinical SOPs</option>
-              <option value="biomedical_facilities">Biomedical &amp; Facilities</option>
-              <option value="billing_claims">Billing &amp; Claims</option>
-              <option value="compliance_quality">Compliance &amp; Quality</option>
-              <option value="research_education">Research &amp; Education</option>
+            <select class="mini-select" id="fBranch" aria-label="Branch">
+              <option value="ALL">All branches</option>
+              <option value="CSE">CSE</option>
+              <option value="ECE">ECE</option>
+              <option value="IT">IT</option>
+              <option value="AIML">AIML</option>
+              <option value="GENERAL">General</option>
             </select>
-            <select class="mini-select" id="searchLifecycle" aria-label="Filter by lifecycle status">
-              <option value="all">All lifecycles</option>
-              <option value="approved">Approved</option>
-              <option value="under_review">Under Review</option>
-              <option value="draft">Draft</option>
-              <option value="archived">Archived</option>
+            <select class="mini-select" id="fSemester" aria-label="Semester">
+              <option value="ALL">All sems</option>
+              <option value="1">Sem 1</option><option value="2">Sem 2</option>
+              <option value="3">Sem 3</option><option value="4">Sem 4</option>
+              <option value="5">Sem 5</option><option value="6">Sem 6</option>
+              <option value="7">Sem 7</option><option value="8">Sem 8</option>
+              <option value="0">Circular (0)</option>
+            </select>
+            <select class="mini-select" id="fSubject" aria-label="Subject">
+              <option value="ALL">All subjects</option>
+              <option value="CN">CN · Computer Networks</option>
+              <option value="OS">OS · Operating Systems</option>
+              <option value="DBMS">DBMS · Databases</option>
+              <option value="DSA">DSA · Algorithms</option>
+              <option value="CLOUD">CLOUD · Cloud Computing</option>
+              <option value="GENERAL">GENERAL · Circulars</option>
+            </select>
+            <select class="mini-select" id="fCategory" aria-label="Category">
+              <option value="ALL">All categories</option>
+              <option value="LECTURE_NOTES">Lecture Notes</option>
+              <option value="QUESTION_PAPER">Question Paper</option>
+              <option value="QUESTION_BANK">Question Bank</option>
+              <option value="ASSIGNMENT">Assignment</option>
+              <option value="REFERENCE">Reference</option>
+              <option value="SYLLABUS">Syllabus</option>
+              <option value="CIRCULAR">Circular</option>
+            </select>
+            <select class="mini-select" id="fYear" aria-label="Academic year">
+              <option value="ALL">All years</option>
+              <option value="2025-2026">2025-2026</option>
+              <option value="2024-2025">2024-2025</option>
+              <option value="2026-2027">2026-2027</option>
             </select>
             <span class="spacer"></span>
-            <span class="label" id="indexedLabel">Searching 0 authorized documents</span>
+            <span class="label" id="indexedLabel">0 published</span>
           </div>
         </form>
         <div class="try" id="tryRow" aria-label="Recent and frequent searches"></div>
@@ -163,70 +185,86 @@
     <div class="container">
       <section class="results" id="results" hidden aria-live="polite" aria-label="Search results"></section>
 
-      <section class="section" id="uploadSection" aria-labelledby="uploadH">
+      <section class="section" id="uploadSection" aria-labelledby="uploadH" hidden>
         <div class="section-head">
           <div>
-            <h2 id="uploadH">Ingest &amp; classify healthcare document</h2>
-            <p>Assign domain metadata, upload original file to private S3, extract page text, and index in DynamoDB.</p>
+            <h2 id="uploadH">Upload academic material</h2>
+            <p>Faculty uploads start in <strong>Pending Review</strong> until approved and published by an Administrator.</p>
           </div>
         </div>
         <div class="card upload">
           <div class="meta-form" id="metaForm">
             <div class="field span-2">
-              <label for="metaDomain">Healthcare Domain / Collection</label>
-              <select id="metaDomain">
-                <option value="clinical_sops">Hospital Policies &amp; Clinical SOPs</option>
-                <option value="patient_records">Patient &amp; Diagnostic Records (Synthetic Only)</option>
-                <option value="biomedical_facilities">Biomedical Equipment &amp; Facilities</option>
-                <option value="billing_claims">Billing, Insurance &amp; Procurement</option>
-                <option value="compliance_quality">Compliance, Accreditation &amp; Quality</option>
-                <option value="research_education">Medical Research &amp; Patient Education</option>
+              <label for="metaTitle">Document Title</label>
+              <input id="metaTitle" type="text" placeholder="e.g. Computer Networks Unit IV Notes" maxlength="160" />
+            </div>
+            <div class="field">
+              <label for="metaBranch">Branch</label>
+              <select id="metaBranch">
+                <option value="CSE">CSE</option>
+                <option value="ECE">ECE</option>
+                <option value="IT">IT</option>
+                <option value="AIML">AIML</option>
+                <option value="GENERAL">GENERAL (Circulars)</option>
               </select>
             </div>
             <div class="field">
-              <label for="metaRefId" id="metaRefLabel">Reference ID (optional)</label>
-              <input id="metaRefId" type="text" placeholder="e.g. DEMO-P001, ASSET-402" />
+              <label for="metaSemester">Semester</label>
+              <select id="metaSemester">
+                <option value="5">Semester 5</option>
+                <option value="1">Semester 1</option><option value="2">Semester 2</option>
+                <option value="3">Semester 3</option><option value="4">Semester 4</option>
+                <option value="6">Semester 6</option><option value="7">Semester 7</option>
+                <option value="8">Semester 8</option><option value="0">0 (General Circular)</option>
+              </select>
             </div>
             <div class="field">
-              <label for="metaDept">Department</label>
-              <input id="metaDept" type="text" value="General Operations" placeholder="e.g. Infection Control, Lab" />
-            </div>
-            <div class="field span-2">
-              <label for="metaTitle">Document Title (optional)</label>
-              <input id="metaTitle" type="text" placeholder="Defaults to filename if left blank" />
+              <label for="metaSubject">Subject</label>
+              <select id="metaSubject">
+                <option value="CN">CN — Computer Networks</option>
+                <option value="OS">OS — Operating Systems</option>
+                <option value="DBMS">DBMS — Database Management</option>
+                <option value="DSA">DSA — Data Structures</option>
+                <option value="CLOUD">CLOUD — Cloud Computing</option>
+                <option value="GENERAL">GENERAL — Circulars</option>
+              </select>
             </div>
             <div class="field">
-              <label for="metaLifecycle">Version &amp; Lifecycle</label>
+              <label for="metaCategory">Category</label>
+              <select id="metaCategory">
+                <option value="LECTURE_NOTES">Lecture Notes</option>
+                <option value="QUESTION_PAPER">Question Paper</option>
+                <option value="QUESTION_BANK">Question Bank</option>
+                <option value="ASSIGNMENT">Assignment</option>
+                <option value="REFERENCE">Reference</option>
+                <option value="SYLLABUS">Syllabus</option>
+                <option value="CIRCULAR">Circular</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="metaYear">Academic Year &amp; Unit</label>
               <div style="display:flex;gap:6px">
-                <input id="metaVersion" type="text" value="v1.0" style="width:70px" aria-label="Version" />
-                <select id="metaLifecycle" style="flex:1" aria-label="Lifecycle">
-                  <option value="approved">Approved</option>
-                  <option value="under_review">Under Review</option>
-                  <option value="draft">Draft</option>
-                  <option value="archived">Archived</option>
+                <select id="metaYear" style="flex:1" aria-label="Academic year">
+                  <option value="2025-2026">2025-2026</option>
+                  <option value="2024-2025">2024-2025</option>
+                  <option value="2026-2027">2026-2027</option>
                 </select>
+                <input id="metaUnit" type="number" min="1" max="5" placeholder="Unit" style="width:68px" aria-label="Optional unit 1-5" />
               </div>
             </div>
             <div class="field">
-              <label for="metaScope">Access Scope</label>
-              <select id="metaScope">
-                <option value="internal_staff">Internal Hospital Staff</option>
-                <option value="clinical_restricted">Authorized Clinical &amp; Records</option>
-                <option value="biomedical_ops">Biomedical &amp; Facilities Team</option>
-                <option value="finance_claims">Billing &amp; Claims Workers</option>
-                <option value="quality_compliance">Quality &amp; Auditors</option>
-                <option value="public">Public / Patient Education</option>
-              </select>
+              <label for="metaTags">Tags (comma-separated)</label>
+              <input id="metaTags" type="text" placeholder="e.g. TCP, congestion control" />
             </div>
           </div>
 
           <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop files here or press Enter to browse">
             <div>
               <div class="dz-ic" style="margin-inline:auto" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
-              <h3>Drag and drop PDF or TXT documents here</h3>
-              <p>Up to 5 MB · Non-sensitive / synthetic demo files only</p>
+              <h3>Drag and drop PDF or TXT academic files here</h3>
+              <p>Up to 5 MiB · Text-based PDF (max 100 pages) or UTF-8 TXT</p>
               <button class="btn btn-dark" type="button" id="browseBtn">Browse files</button>
-              <div class="pipeline" aria-hidden="true"><span>1 · Validate metadata</span><span>2 · Store in S3</span><span>3 · Extract pages &amp; index</span></div>
+              <div class="pipeline" aria-hidden="true"><span>1 · Validate taxonomy</span><span>2 · Extract pages &amp; SHA-256</span><span>3 · Store in S3 &amp; DynamoDB</span></div>
             </div>
             <input type="file" id="fileInput" accept=".pdf,.txt,application/pdf,text/plain" multiple hidden />
           </div>
@@ -236,46 +274,64 @@
 
       <section class="section" aria-labelledby="recentH">
         <div class="section-head">
-          <div><h2 id="recentH">Recent authorized documents</h2></div>
-          <a class="link" href="#/documents">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <div><h2 id="recentH">Recent academic documents</h2></div>
+          <a class="link" href="#/library">View full library <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <div class="card" id="recentTable"></div>
       </section>
     </div>
   </div>
 
-  <!-- ═════════ DOCUMENTS ═════════ -->
-  <div data-page="documents">
+  <!-- ═════════ LIBRARY ═════════ -->
+  <div data-page="library">
     <div class="container">
       <div class="page-head">
-        <h1>Authorized <em>documents.</em></h1>
-        <p>Filtered to your active role (<strong id="activeRoleLabel">Administrator</strong>). Select any row to inspect page-by-page extracted text and metadata.</p>
+        <h1>Academic <em>library.</em></h1>
+        <p>Viewing documents authorized for <strong id="activeRoleLabel">Student</strong>. Select a row to preview page-by-page text or download.</p>
       </div>
       <div class="card" style="overflow:hidden">
         <div class="toolbar">
           <label class="filter-input">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <span class="sr-only">Filter by name or ID</span>
-            <input id="tableFilter" type="search" placeholder="Filter by title, filename, or ID…" />
+            <span class="sr-only">Filter library</span>
+            <input id="tableFilter" type="search" placeholder="Filter by title, subject, or filename…" />
           </label>
-          <select class="select" id="tableDomain" aria-label="Filter by domain">
-            <option value="all">All domains</option>
-            <option value="patient_records">Patient &amp; Diagnostic</option>
-            <option value="clinical_sops">Policies &amp; SOPs</option>
-            <option value="biomedical_facilities">Biomedical &amp; Facilities</option>
-            <option value="billing_claims">Billing &amp; Claims</option>
-            <option value="compliance_quality">Compliance &amp; Quality</option>
-            <option value="research_education">Research &amp; Education</option>
+          <select class="select" id="tableCategory" aria-label="Filter by category">
+            <option value="ALL">All categories</option>
+            <option value="LECTURE_NOTES">Lecture Notes</option>
+            <option value="QUESTION_PAPER">Question Paper</option>
+            <option value="QUESTION_BANK">Question Bank</option>
+            <option value="ASSIGNMENT">Assignment</option>
+            <option value="REFERENCE">Reference</option>
+            <option value="SYLLABUS">Syllabus</option>
+            <option value="CIRCULAR">Circular</option>
           </select>
           <select class="select" id="sortSel">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
-            <option value="name">Name A–Z</option>
-            <option value="size">Largest first</option>
+            <option value="name">Title A–Z</option>
           </select>
           <span class="count" id="tableCount"></span>
         </div>
         <div id="fullTable"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════ ADMIN REVIEW QUEUE ═════════ -->
+  <div data-page="review">
+    <div class="container">
+      <div class="page-head">
+        <h1>Moderation &amp; <em>review queue.</em></h1>
+        <p>Approve completed uploads to publish them to students, return items with feedback, or archive outdated materials.</p>
+      </div>
+      <div class="card" style="overflow:hidden">
+        <div class="toolbar">
+          <span style="font-size:13.5px;font-weight:600">Submissions &amp; Published Lifecycle</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn btn-outline btn-sm" id="refreshReview" type="button">Refresh</button>
+        </div>
+        <div id="reviewTable"></div>
       </div>
     </div>
   </div>
@@ -285,7 +341,7 @@
     <div class="container">
       <div class="page-head">
         <h1>Access &amp; <em>audit trail.</em></h1>
-        <p>Every upload, search, preview, download, deletion, and access-denied event logged in Amazon DynamoDB. Available to Administrator and Compliance roles.</p>
+        <p>Every upload, moderation decision, preview, download, and deletion logged in Amazon DynamoDB.</p>
       </div>
       <div class="card" style="overflow:hidden">
         <div class="toolbar">
@@ -301,7 +357,7 @@
 
 <footer class="footer">
   <div class="container footer-inner">
-    <span>© 2026 DocSearch Healthcare Prototype · Synthetic &amp; non-sensitive demo data only.</span>
+    <span>© 2026 CampusSearch · Academic Document Discovery Pilot</span>
     <span class="footer-stack"><span>Amazon S3</span><span>DynamoDB</span><span>EC2</span><span>IAM</span></span>
   </div>
 </footer>
@@ -313,11 +369,11 @@
   <div class="palette" role="dialog" aria-modal="true" aria-label="Quick search">
     <div class="palette-input">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="paletteInput" type="text" placeholder="Search authorized documents by keyword, title, or ID…" autocomplete="off" spellcheck="false" aria-label="Quick search" />
+      <input id="paletteInput" type="text" placeholder="Search published academic documents…" autocomplete="off" spellcheck="false" aria-label="Quick search" />
       <span class="kbd">Esc</span>
     </div>
     <ul class="palette-list" id="paletteList" role="listbox"></ul>
-    <div class="palette-foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> navigate</span><span><span class="kbd">↵</span> open</span><span style="margin-left:auto">DocSearch Healthcare</span></div>
+    <div class="palette-foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> navigate</span><span><span class="kbd">↵</span> open</span><span style="margin-left:auto">CampusSearch</span></div>
   </div>
 </div>
 
