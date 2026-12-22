@@ -30,10 +30,7 @@ ACCESS_SCOPES = {
 ROLE_PERMISSIONS: Dict[str, set] = {
     "admin": set(ACCESS_SCOPES.keys()),
     "clinician": {"public", "internal_staff", "clinical_restricted"},
-    "records_staff": {"public", "internal_staff", "clinical_restricted"},
-    "biomedical": {"public", "internal_staff", "biomedical_ops"},
-    "billing": {"public", "internal_staff", "finance_claims"},
-    "compliance": {"public", "internal_staff", "quality_compliance"},
+    "user": {"public", "internal_staff"},
     "public": {"public"},
 }
 

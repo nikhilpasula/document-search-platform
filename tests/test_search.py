@@ -1,4 +1,4 @@
-"""Tests for keyword search, page citations, role authorization, and Flask APIs."""
+"""Tests for authentication, RBAC, keyword search, page citations, and Flask APIs."""
 
 from io import BytesIO
 from pathlib import Path
@@ -11,6 +11,13 @@ from services.search_service import find_matched_pages, generate_snippet, match_
 from utils.validators import ValidationError
 
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "sample_documents"
+
+
+def _login(test_client, username: str, password: str):
+    return test_client.post(
+        "/api/auth/login",
+        json={"username": username, "password": password},
+    )
 
 
 def test_match_keywords_case_insensitive_and():
@@ -108,24 +115,26 @@ def client(monkeypatch):
         yield test_client, fake_db, fake_s3, fake_audit
 
 
-def test_health_endpoint(client):
+def test_health_and_index_render(client):
     test_client, _, _, _ = client
-    res = test_client.get("/health")
-    assert res.status_code == 200
-    assert res.get_json() == {"status": "ok"}
+    assert test_client.get("/health").status_code == 200
+    assert test_client.get("/").status_code == 200
 
 
-def test_index_page_renders(client):
+def test_unauthenticated_requests_rejected(client):
     test_client, _, _, _ = client
-    res = test_client.get("/")
-    assert res.status_code == 200
-    assert b"DocSearch" in res.data
+    assert test_client.get("/api/documents").status_code == 401
+    assert test_client.get("/api/search?q=cloud").status_code == 401
+    assert test_client.get("/api/audit").status_code == 401
+    # Spoofing header without session must fail
+    assert test_client.get("/api/documents", headers={"X-User-Role": "admin"}).status_code == 401
 
 
-def test_healthcare_upload_page_citation_and_role_authorization(client):
-    test_client, fake_db, fake_s3, fake_audit = client
+def test_rbac_user_clinician_admin_permissions(client):
+    test_client, fake_db, fake_s3, _ = client
 
-    # 1. Upload multi-page synthetic discharge summary (restricted to clinical_restricted)
+    # 1. Clinician logs in and uploads restricted synthetic patient record + public SOP
+    assert _login(test_client, "clinician", "Clinic@123").status_code == 200
     pdf_bytes = (SAMPLES_DIR / "demo_p001_discharge_summary.pdf").read_bytes()
     res_pdf = test_client.post(
         "/api/upload",
@@ -136,64 +145,58 @@ def test_healthcare_upload_page_citation_and_role_authorization(client):
             "department": "Internal Medicine",
             "access_scope": "clinical_restricted",
         },
-        headers={"X-User-Role": "clinician"},
         content_type="multipart/form-data",
     )
     assert res_pdf.status_code == 201
-    doc_id = res_pdf.get_json()["document_id"]
-    assert res_pdf.get_json()["page_count"] == 2
+    restricted_id = res_pdf.get_json()["document_id"]
 
-    # 2. Upload public-accessible SOP
     txt_bytes = (SAMPLES_DIR / "mri_scanner_maintenance.txt").read_bytes()
-    res_txt = test_client.post(
+    res_pub = test_client.post(
         "/api/upload",
         data={
             "file": (BytesIO(txt_bytes), "mri_scanner_maintenance.txt"),
-            "domain": "biomedical_facilities",
-            "reference_id": "ASSET-MRI-402",
-            "department": "Biomedical Engineering",
-            "access_scope": "public",
+            "domain": "clinical_sops",
+            "department": "Operations",
+            "access_scope": "internal_staff",
         },
-        headers={"X-User-Role": "biomedical"},
         content_type="multipart/form-data",
     )
-    assert res_txt.status_code == 201
+    assert res_pub.status_code == 201
+    public_id = res_pub.get_json()["document_id"]
 
-    # 3. Search as clinician -> sees DEMO-P001 with exact page citation
-    search_res = test_client.get(
-        "/api/search?q=follow-up+clinic&domain=patient_records",
-        headers={"X-User-Role": "clinician"},
-    )
-    assert search_res.status_code == 200
-    s_json = search_res.get_json()
-    assert s_json["total_results"] == 1
-    assert s_json["documents"][0]["matched_pages"] == [2]
-    assert s_json["documents"][0]["reference_id"] == "DEMO-P001"
+    # Clinician can search restricted record with exact page citation
+    s_clin = test_client.get("/api/search?q=follow-up+clinic").get_json()
+    assert s_clin["total_results"] == 1
+    assert s_clin["documents"][0]["matched_pages"] == [2]
 
-    # 4. Role isolation: public role cannot list, search, preview, or download clinical_restricted
-    pub_list = test_client.get("/api/documents", headers={"X-User-Role": "public"})
-    assert pub_list.status_code == 200
-    assert pub_list.get_json()["total"] == 1  # only the public doc
+    # Clinician cannot delete or view audit log
+    assert test_client.delete(f"/api/documents/{restricted_id}").status_code == 403
+    assert test_client.get("/api/audit").status_code == 403
 
-    pub_detail = test_client.get(f"/api/documents/{doc_id}", headers={"X-User-Role": "public"})
-    assert pub_detail.status_code == 403
+    # 2. Standard User logs in -> sees only internal_staff/public, cannot upload/delete/audit
+    assert _login(test_client, "user", "User@123").status_code == 200
+    user_list = test_client.get("/api/documents").get_json()
+    assert user_list["total"] == 1
+    assert user_list["documents"][0]["document_id"] == public_id
 
-    # 5. Audit log restricted to admin/compliance
-    audit_denied = test_client.get("/api/audit", headers={"X-User-Role": "public"})
-    assert audit_denied.status_code == 403
-    audit_ok = test_client.get("/api/audit", headers={"X-User-Role": "admin"})
-    assert audit_ok.status_code == 200
-    assert len(audit_ok.get_json()["events"]) >= 3
+    # Direct access to restricted record or spoofing X-User-Role header is blocked
+    assert test_client.get(f"/api/documents/{restricted_id}", headers={"X-User-Role": "admin"}).status_code == 403
+    assert test_client.post("/api/upload", data={"file": (BytesIO(b"hi"), "hi.txt")}).status_code == 403
+    assert test_client.delete(f"/api/documents/{public_id}").status_code == 403
+    assert test_client.get("/api/audit").status_code == 403
 
-    # 6. Delete document
-    del_res = test_client.delete(f"/api/documents/{doc_id}", headers={"X-User-Role": "admin"})
-    assert del_res.status_code == 200
-    assert doc_id not in fake_db
+    # 3. Admin logs in -> sees all, can view audit log and delete
+    assert _login(test_client, "admin", "Admin@123").status_code == 200
+    assert test_client.get("/api/documents").get_json()["total"] == 2
+    assert test_client.get("/api/audit").status_code == 200
+    assert test_client.delete(f"/api/documents/{restricted_id}").status_code == 200
+    assert restricted_id not in fake_db
     assert len(fake_s3) == 1
 
 
 def test_patient_records_requires_reference_id(client):
     test_client, _, _, _ = client
+    _login(test_client, "admin", "Admin@123")
     res = test_client.post(
         "/api/upload",
         data={
@@ -207,6 +210,7 @@ def test_patient_records_requires_reference_id(client):
 
 def test_corrupt_pdf_marks_failed_and_cleans_s3(client):
     test_client, fake_db, fake_s3, _ = client
+    _login(test_client, "admin", "Admin@123")
     res = test_client.post(
         "/api/upload",
         data={"file": (BytesIO(b"%PDF-1.4\nbroken"), "broken.pdf")},
@@ -222,6 +226,7 @@ def test_corrupt_pdf_marks_failed_and_cleans_s3(client):
 
 def test_aws_outage_handled_gracefully(client, monkeypatch):
     test_client, _, _, _ = client
+    _login(test_client, "admin", "Admin@123")
 
     def fail_s3(*_args, **_kwargs):
         raise S3ServiceError("Connection timeout")

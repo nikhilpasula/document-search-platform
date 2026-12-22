@@ -4,10 +4,11 @@ from datetime import datetime, timezone
 import logging
 import uuid
 
-from flask import Flask, jsonify, redirect, render_template, request
+from flask import Flask, jsonify, redirect, render_template, request, session
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from config import Config
+from services.auth_service import authenticate_user
 from services.dynamodb_service import (
     DynamoDBServiceError,
     create_document,
@@ -45,16 +46,28 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def _get_actor_role() -> str:
-    """Resolve the active demo role from header, query, or form input."""
-    raw = (
-        request.headers.get("X-User-Role")
-        or request.args.get("role")
-        or request.form.get("role")
-        or "admin"
-    )
-    role = raw.strip().lower()
-    return role if role in ROLE_PERMISSIONS else "public"
+def _current_user():
+    """Return the authenticated user dictionary from the signed session, or None."""
+    username = session.get("username")
+    role = session.get("role")
+    if not username or role not in ROLE_PERMISSIONS:
+        return None
+    return {
+        "username": username,
+        "display_name": session.get("display_name", username),
+        "role": role,
+    }
+
+
+def _require_auth():
+    """Return (user, None) or (None, 401 JSON response)."""
+    user = _current_user()
+    if not user:
+        return None, (
+            jsonify({"error": "Authentication required. Please sign in."}),
+            401,
+        )
+    return user, None
 
 
 def _serialize_document(doc: dict, include_text: bool = False) -> dict:
@@ -130,6 +143,38 @@ def create_app() -> Flask:
     def health():
         return jsonify({"status": "ok"}), 200
 
+    # ─── Authentication Endpoints ─────────────────────────────────────────
+    @app.post("/api/auth/login")
+    def api_login():
+        data = request.get_json(silent=True) or {}
+        username = data.get("username", "")
+        password = data.get("password", "")
+        user = authenticate_user(username, password)
+        if not user:
+            return jsonify({"error": "Invalid username or password."}), 401
+
+        session.clear()
+        session["username"] = user["username"]
+        session["display_name"] = user["display_name"]
+        session["role"] = user["role"]
+        log_audit_event("LOGIN", user["role"], target_name=user["username"])
+        return jsonify({"user": user}), 200
+
+    @app.post("/api/auth/logout")
+    def api_logout():
+        user = _current_user()
+        if user:
+            log_audit_event("LOGOUT", user["role"], target_name=user["username"])
+        session.clear()
+        return jsonify({"success": True}), 200
+
+    @app.get("/api/auth/me")
+    def api_me():
+        user = _current_user()
+        if not user:
+            return jsonify({"authenticated": False, "user": None}), 200
+        return jsonify({"authenticated": True, "user": user}), 200
+
     @app.get("/api/metadata/options")
     def api_metadata_options():
         return (
@@ -144,12 +189,30 @@ def create_app() -> Flask:
             200,
         )
 
+    # ─── Document Upload & Management ─────────────────────────────────────
     @app.post("/api/upload")
     def api_upload():
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
+        if role not in {"admin", "clinician"}:
+            log_audit_event(
+                "ACCESS_DENIED",
+                role,
+                details="Upload blocked: requires admin or clinician role",
+            )
+            return (
+                jsonify(
+                    {"success": False, "error": "Only Admin or Clinician roles can upload documents."}
+                ),
+                403,
+            )
+
         if "file" not in request.files:
             return jsonify({"success": False, "error": "No file part in request."}), 400
 
-        role = _get_actor_role()
         uploaded_file = request.files["file"]
         file_bytes = uploaded_file.read()
 
@@ -176,6 +239,7 @@ def create_app() -> Flask:
             "file_size": file_size,
             "uploaded_at": uploaded_at,
             "status": "PROCESSING",
+            "uploaded_by": user["username"],
             "uploaded_by_role": role,
             **meta,
         }
@@ -222,7 +286,7 @@ def create_app() -> Flask:
                 role,
                 target_id=document_id,
                 target_name=sanitized_name,
-                details=f"domain={meta['domain']}, scope={meta['access_scope']}",
+                details=f"user={user['username']}, domain={meta['domain']}, scope={meta['access_scope']}",
             )
 
             return (
@@ -279,7 +343,11 @@ def create_app() -> Flask:
 
     @app.get("/api/documents")
     def api_list_documents():
-        role = _get_actor_role()
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
         try:
             docs = list_documents()
             authorized = [
@@ -312,7 +380,11 @@ def create_app() -> Flask:
 
     @app.get("/api/documents/<document_id>")
     def api_get_document(document_id: str):
-        role = _get_actor_role()
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
         try:
             doc = get_document(document_id)
             if not doc:
@@ -323,7 +395,7 @@ def create_app() -> Flask:
                     role,
                     target_id=document_id,
                     target_name=doc.get("filename", ""),
-                    details="Preview blocked by access_scope",
+                    details=f"user={user['username']} blocked from preview",
                 )
                 return (
                     jsonify({"error": "You are not authorized to view this document."}),
@@ -334,6 +406,7 @@ def create_app() -> Flask:
                 role,
                 target_id=document_id,
                 target_name=doc.get("filename", ""),
+                details=f"user={user['username']}",
             )
             return jsonify(_serialize_document(doc, include_text=True)), 200
         except DynamoDBServiceError:
@@ -342,7 +415,11 @@ def create_app() -> Flask:
 
     @app.get("/api/search")
     def api_search():
-        role = _get_actor_role()
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
         query = request.args.get("q", "")
         file_type = request.args.get("type", "")
         domain = request.args.get("domain", "")
@@ -363,7 +440,7 @@ def create_app() -> Flask:
                 "SEARCH",
                 role,
                 target_name=query.strip(),
-                details=f"results={results['total_results']}, domain={domain or 'all'}",
+                details=f"user={user['username']}, results={results['total_results']}",
             )
             return jsonify(results), 200
         except ValidationError as exc:
@@ -374,7 +451,11 @@ def create_app() -> Flask:
 
     @app.get("/api/documents/<document_id>/download")
     def api_download_document(document_id: str):
-        role = _get_actor_role()
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
         try:
             doc = get_document(document_id)
             if not doc:
@@ -385,7 +466,7 @@ def create_app() -> Flask:
                     role,
                     target_id=document_id,
                     target_name=doc.get("filename", ""),
-                    details="Download blocked by access_scope",
+                    details=f"user={user['username']} blocked from download",
                 )
                 return (
                     jsonify(
@@ -404,6 +485,7 @@ def create_app() -> Flask:
                 role,
                 target_id=document_id,
                 target_name=doc.get("filename", ""),
+                details=f"user={user['username']}",
             )
             if request.args.get("format") == "json":
                 return jsonify({"download_url": url}), 200
@@ -414,16 +496,27 @@ def create_app() -> Flask:
 
     @app.delete("/api/documents/<document_id>")
     def api_delete_document(document_id: str):
-        role = _get_actor_role()
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
+        if role != "admin":
+            log_audit_event(
+                "ACCESS_DENIED",
+                role,
+                target_id=document_id,
+                details=f"user={user['username']} blocked from delete (admin only)",
+            )
+            return (
+                jsonify({"error": "Only Administrators can delete documents."}),
+                403,
+            )
+
         try:
             doc = get_document(document_id)
             if not doc:
                 return jsonify({"error": "Document not found."}), 404
-            if not is_authorized(role, doc.get("access_scope", "internal_staff")):
-                return (
-                    jsonify({"error": "You are not authorized to delete this document."}),
-                    403,
-                )
             s3_key = doc.get("s3_key")
             delete_document_record(document_id)
             if s3_key:
@@ -438,6 +531,7 @@ def create_app() -> Flask:
                 role,
                 target_id=document_id,
                 target_name=doc.get("filename", ""),
+                details=f"user={user['username']}",
             )
             return jsonify({"success": True, "document_id": document_id}), 200
         except DynamoDBServiceError as exc:
@@ -452,13 +546,15 @@ def create_app() -> Flask:
 
     @app.get("/api/audit")
     def api_audit_logs():
-        role = _get_actor_role()
-        if role not in {"admin", "compliance"}:
+        user, err_resp = _require_auth()
+        if err_resp:
+            return err_resp
+
+        role = user["role"]
+        if role != "admin":
             return (
                 jsonify(
-                    {
-                        "error": "Audit log is restricted to Administrator or Compliance roles."
-                    }
+                    {"error": "Audit log is restricted to Administrators."}
                 ),
                 403,
             )

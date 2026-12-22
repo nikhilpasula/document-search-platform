@@ -99,8 +99,20 @@
   .nav-links a:hover { color: var(--ink); background: rgba(11, 40, 51, 0.05); }
   .nav-links a[aria-current="page"] { color: var(--ink); font-weight: 500; background: rgba(11, 40, 51, 0.07); }
   .nav-spacer { flex: 1; }
-  .role-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
-  .role-select { height: 34px; padding: 0 28px 0 10px; border-radius: 9px; border: 1px solid var(--hair-strong); background: var(--surface) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475d65' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 9px center; appearance: none; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .role-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--ink); border: 1px solid var(--hair-strong); }
+  .role-badge.admin { background: var(--ok-bg); color: var(--ok); border-color: rgba(20, 108, 67, 0.25); }
+  .role-badge.clinician { background: var(--info-bg); color: var(--info); border-color: rgba(29, 78, 216, 0.25); }
+  .auth-gate { min-height: calc(100vh - 110px); display: grid; place-items: center; padding: 32px 16px; }
+  .auth-card { width: min(460px, 100%); background: var(--surface); border: 1px solid var(--hair); border-radius: 20px; padding: 28px; box-shadow: var(--shadow-2); }
+  .auth-card h1 { font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: 32px; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .auth-card p.sub { color: var(--ink-2); font-size: 14px; margin-bottom: 20px; }
+  .auth-form { display: grid; gap: 12px; }
+  .auth-err { padding: 10px 12px; border-radius: 8px; background: var(--err-bg); color: var(--err); font-size: 13px; }
+  .demo-accounts { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hair); }
+  .demo-accounts small { display: block; color: var(--ink-3); font-size: 12px; margin-bottom: 8px; }
+  .demo-btns { display: grid; gap: 6px; }
+  .demo-btn { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--hair-strong); background: #fafaf9; font-size: 13px; text-align: left; }
+  .demo-btn:hover { background: var(--surface-2); border-color: var(--ink-3); }
   .nav-search { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; min-width: 190px; border-radius: 9px; border: 1px solid var(--hair-strong); background: var(--surface); color: var(--ink-3); font-size: 13px; transition: border-color 150ms; }
   .nav-search:hover { border-color: var(--ink-3); }
   .nav-search .grow { flex: 1; text-align: left; }
@@ -349,35 +361,58 @@
       <span class="brand-tag">HEALTHCARE</span>
     </a>
     <nav aria-label="Primary">
-      <ul class="nav-links">
+      <ul class="nav-links" id="navLinks" hidden>
         <li><a href="#/" data-route="home">Home</a></li>
         <li><a href="#/documents" data-route="documents">Documents</a></li>
-        <li><a href="#/audit" data-route="audit">Audit Log</a></li>
+        <li id="navAuditItem" hidden><a href="#/audit" data-route="audit">Audit Log</a></li>
       </ul>
     </nav>
     <span class="nav-spacer"></span>
-    <label class="role-wrap">
-      <span>Role</span>
-      <select class="role-select" id="roleSelect" aria-label="Active access role">
-        <option value="admin">Administrator</option>
-        <option value="clinician">Clinician</option>
-        <option value="records_staff">Records Staff</option>
-        <option value="biomedical">Biomedical Eng.</option>
-        <option value="billing">Billing &amp; Claims</option>
-        <option value="compliance">Compliance / QA</option>
-        <option value="public">Public / Education</option>
-      </select>
-    </label>
-    <button class="nav-search" id="openPalette" type="button" aria-label="Open quick search">
+    <span class="role-badge" id="userBadge" hidden></span>
+    <button class="nav-search" id="openPalette" type="button" aria-label="Open quick search" hidden>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <span class="grow">Quick search…</span>
       <span class="kbd" id="modKey">Ctrl</span><span class="kbd">K</span>
     </button>
-    <button class="btn btn-dark btn-sm" id="navUpload" type="button">Upload</button>
+    <button class="btn btn-dark btn-sm" id="navUpload" type="button" hidden>Upload</button>
+    <button class="btn btn-outline btn-sm" id="logoutBtn" type="button" hidden>Sign out</button>
   </div>
 </header>
 
-<main id="main">
+<section class="auth-gate" id="authGate">
+  <div class="auth-card">
+    <h1>Sign in to <em>DocSearch</em></h1>
+    <p class="sub">Role-based access controls which documents, uploads, and audit logs you can access.</p>
+    <form class="auth-form" id="loginForm">
+      <div class="field">
+        <label for="loginUser">Username</label>
+        <input id="loginUser" type="text" autocomplete="username" required placeholder="admin, clinician, or user" />
+      </div>
+      <div class="field">
+        <label for="loginPass">Password</label>
+        <input id="loginPass" type="password" autocomplete="current-password" required placeholder="Enter password" />
+      </div>
+      <div class="auth-err" id="loginErr" hidden></div>
+      <button class="btn btn-primary" type="submit" id="loginBtn">Sign in</button>
+    </form>
+    <div class="demo-accounts">
+      <small>Quick-fill demo accounts (enforced on server):</small>
+      <div class="demo-btns">
+        <button type="button" class="demo-btn" data-demo-user="admin" data-demo-pass="Admin@123">
+          <span><strong>Admin</strong> — All docs, Upload, Delete, Audit Log</span><span class="mono">admin</span>
+        </button>
+        <button type="button" class="demo-btn" data-demo-user="clinician" data-demo-pass="Clinic@123">
+          <span><strong>Clinician</strong> — Synthetic Patient + SOPs, Upload</span><span class="mono">clinician</span>
+        </button>
+        <button type="button" class="demo-btn" data-demo-user="user" data-demo-pass="User@123">
+          <span><strong>User</strong> — Public &amp; Internal SOPs (Read-only)</span><span class="mono">user</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main id="main" hidden>
   <!-- ═════════ HOME ═════════ -->
   <div data-page="home">
     <div class="container">
@@ -615,16 +650,16 @@ const SCOPE_LABELS = {
 const ROLE_LABELS = {
   admin: 'Administrator',
   clinician: 'Clinician',
-  records_staff: 'Records Staff',
-  biomedical: 'Biomedical Eng.',
-  billing: 'Billing & Claims',
-  compliance: 'Compliance / QA',
-  public: 'Public / Education'
+  user: 'Staff User',
+  public: 'Public'
 };
 
 const CONFIG = {
   API_BASE: '',
   endpoints: {
+    me:       '/api/auth/me',
+    login:    '/api/auth/login',
+    logout:   '/api/auth/logout',
     list:     '/api/documents',
     detail:   id => `/api/documents/${encodeURIComponent(id)}`,
     upload:   '/api/upload',
@@ -722,7 +757,8 @@ const unwrap = (j, keys) => Array.isArray(j) ? j : (keys.map(k => j?.[k]).find(A
 const url = p => (CONFIG.API_BASE || '') + p;
 
 const state = {
-  role: localStorage.getItem('docsearch_role') || 'admin',
+  user: null,
+  role: 'user',
   docs: [],
   loading: true,
   query: '',
@@ -737,16 +773,33 @@ const state = {
   lastFocus: null
 };
 
-const apiHeaders = () => ({ 'X-User-Role': state.role });
-
 const api = {
+  async me() {
+    const r = await fetch(url(CONFIG.endpoints.me));
+    return r.json();
+  },
+  async login(username, password) {
+    const r = await fetch(url(CONFIG.endpoints.login), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Sign in failed');
+    return j.user;
+  },
+  async logout() {
+    await fetch(url(CONFIG.endpoints.logout), { method: 'POST' });
+  },
   async list() {
-    const r = await fetch(url(CONFIG.endpoints.list), { headers: apiHeaders() });
+    const r = await fetch(url(CONFIG.endpoints.list));
+    if (r.status === 401) { handleUnauthorized(); throw new Error('Please sign in'); }
     if (!r.ok) throw new Error('Could not load documents');
     return unwrap(await r.json(), ['documents']).map(normalizeDoc);
   },
   async detail(id) {
-    const r = await fetch(url(CONFIG.endpoints.detail(id)), { headers: apiHeaders() });
+    const r = await fetch(url(CONFIG.endpoints.detail(id)));
+    if (r.status === 401) { handleUnauthorized(); throw new Error('Please sign in'); }
     if (!r.ok) {
       let m = 'Could not load document details';
       try { m = (await r.json()).error || m; } catch {}
@@ -760,7 +813,8 @@ const api = {
     if (type && type !== 'all') u.searchParams.set('type', type);
     if (domain && domain !== 'all') u.searchParams.set('domain', domain);
     if (lifecycle && lifecycle !== 'all') u.searchParams.set('lifecycle', lifecycle);
-    const r = await fetch(u, { headers: apiHeaders() });
+    const r = await fetch(u);
+    if (r.status === 401) { handleUnauthorized(); throw new Error('Please sign in'); }
     if (!r.ok) {
       let m = 'Search failed';
       try { m = (await r.json()).error || m; } catch {}
@@ -769,7 +823,7 @@ const api = {
     return unwrap(await r.json(), ['documents', 'results']).map(normalizeDoc);
   },
   async audit() {
-    const r = await fetch(url(CONFIG.endpoints.audit), { headers: apiHeaders() });
+    const r = await fetch(url(CONFIG.endpoints.audit));
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Unable to load audit log');
     return j.events || [];
@@ -780,7 +834,6 @@ const api = {
       fd.append('file', file);
       Object.entries(meta).forEach(([k, v]) => fd.append(k, v));
       xhr.open('POST', url(CONFIG.endpoints.upload));
-      xhr.setRequestHeader('X-User-Role', state.role);
       xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total * 100, e.loaded === e.total ? 'extract' : 'upload');
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
@@ -793,7 +846,7 @@ const api = {
     });
   },
   async remove(doc) {
-    const r = await fetch(url(CONFIG.endpoints.remove(doc.id)), { method: 'DELETE', headers: apiHeaders() });
+    const r = await fetch(url(CONFIG.endpoints.remove(doc.id)), { method: 'DELETE' });
     if (!r.ok) {
       let m = 'Delete failed';
       try { m = (await r.json()).error || m; } catch {}
@@ -801,9 +854,7 @@ const api = {
     }
   },
   download(doc) {
-    const u = new URL(url(CONFIG.endpoints.download(doc.id)), location.href);
-    u.searchParams.set('role', state.role);
-    window.open(u.toString(), '_blank', 'noopener');
+    window.open(url(CONFIG.endpoints.download(doc.id)), '_blank', 'noopener');
   }
 };
 
@@ -989,7 +1040,7 @@ function renderDrawerContent(d, loadingText = false) {
       <div class="text-head"><h3>Extracted text (by page)</h3><button class="btn btn-ghost btn-sm" id="copyText">${ic('copy', 14)} Copy</button></div>
       <div class="codeblock" tabindex="0" aria-label="Extracted text">${textHtml}</div>
     </div>
-    <div class="drawer-foot"><button class="btn btn-danger btn-sm" id="deleteDoc">${ic('trash', 14)} Delete</button><button class="btn btn-primary btn-sm" id="dlDoc">${ic('download', 14)} Download Original</button></div>`;
+    <div class="drawer-foot">${state.role === 'admin' ? `<button class="btn btn-danger btn-sm" id="deleteDoc">${ic('trash', 14)} Delete</button>` : '<span></span>'}<button class="btn btn-primary btn-sm" id="dlDoc">${ic('download', 14)} Download Original</button></div>`;
 }
 async function openDrawer(id, trigger) {
   const d = findDoc(id); if (!d) return;
@@ -1130,17 +1181,69 @@ async function refreshAll() {
   if (location.hash.startsWith('#/audit')) loadAuditLog();
 }
 
+function applyAuthState(user) {
+  state.user = user;
+  state.role = user ? user.role : 'user';
+  const authed = Boolean(user);
+  $('#authGate').hidden = authed;
+  $('#main').hidden = !authed;
+  $('#navLinks').hidden = !authed;
+  $('#openPalette').hidden = !authed;
+  $('#logoutBtn').hidden = !authed;
+  $('#userBadge').hidden = !authed;
+
+  if (authed) {
+    const isAdmin = user.role === 'admin';
+    const canUpload = user.role === 'admin' || user.role === 'clinician';
+    $('#navAuditItem').hidden = !isAdmin;
+    $('#navUpload').hidden = !canUpload;
+    $('#uploadSection').hidden = !canUpload;
+    $('#userBadge').textContent = `${user.display_name} · ${user.role.toUpperCase()}`;
+    $('#userBadge').className = `role-badge ${user.role}`;
+    $('#activeRoleLabel').textContent = ROLE_LABELS[user.role] || user.role;
+    if (!isAdmin && location.hash.startsWith('#/audit')) location.hash = '#/';
+    route();
+    refreshAll();
+  } else {
+    state.docs = [];
+    state.results = null;
+  }
+}
+
+function handleUnauthorized() {
+  applyAuthState(null);
+}
+
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 $('#modKey').textContent = isMac ? '⌘' : 'Ctrl';
-$('#roleSelect').value = state.role;
-$('#activeRoleLabel').textContent = ROLE_LABELS[state.role] || state.role;
 
-$('#roleSelect').addEventListener('change', e => {
-  state.role = e.target.value;
-  localStorage.setItem('docsearch_role', state.role);
-  $('#activeRoleLabel').textContent = ROLE_LABELS[state.role] || state.role;
-  toast(`Switched active role to ${ROLE_LABELS[state.role]}`);
-  refreshAll();
+$$('[data-demo-user]').forEach(btn => btn.addEventListener('click', () => {
+  $('#loginUser').value = btn.dataset.demoUser;
+  $('#loginPass').value = btn.dataset.demoPass;
+  $('#loginForm').requestSubmit();
+}));
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const errEl = $('#loginErr');
+  errEl.hidden = true;
+  $('#loginBtn').disabled = true;
+  try {
+    const user = await api.login($('#loginUser').value, $('#loginPass').value);
+    toast(`Signed in as ${user.display_name}`);
+    applyAuthState(user);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.hidden = false;
+  } finally {
+    $('#loginBtn').disabled = false;
+  }
+});
+
+$('#logoutBtn').addEventListener('click', async () => {
+  await api.logout();
+  toast('Signed out');
+  applyAuthState(null);
 });
 
 $('#metaDomain').addEventListener('change', e => {
@@ -1227,7 +1330,7 @@ document.addEventListener('keydown', e => {
   }
 });
 window.addEventListener('hashchange', route);
-route(); refreshAll();
+api.me().then(res => applyAuthState(res.authenticated ? res.user : null)).catch(() => applyAuthState(null));
 })();
 </script>
 </body>

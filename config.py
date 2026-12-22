@@ -21,4 +21,6 @@ class Config:
 
     # Flask settings
     DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
-    SECRET_KEY = os.getenv("SECRET_KEY", os.urandom(24).hex())
+    SECRET_KEY = os.getenv("SECRET_KEY", "dev-docsearch-session-key-change-in-prod")
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
