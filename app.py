@@ -153,6 +153,12 @@ def create_app() -> Flask:
 
     @app.get("/health")
     def health():
+        if request.args.get("deep") == "1":
+            try:
+                get_document("__healthcheck__")
+                return jsonify({"status": "ok", "dynamodb": "connected"}), 200
+            except DynamoDBServiceError:
+                return jsonify({"status": "degraded", "dynamodb": "unreachable"}), 503
         return jsonify({"status": "ok"}), 200
 
     # ─── Authentication Endpoints ─────────────────────────────────────────

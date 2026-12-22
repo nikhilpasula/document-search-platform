@@ -115,12 +115,18 @@ def client(monkeypatch):
         yield test_client, fake_db, fake_s3, fake_audit
 
 
-def test_health_and_index_render(client):
+def test_health_and_index_render(client, monkeypatch):
     test_client, _, _, _ = client
     res = test_client.get("/health")
     assert res.status_code == 200
     assert res.headers.get("X-Content-Type-Options") == "nosniff"
     assert res.headers.get("X-Frame-Options") == "DENY"
+    assert test_client.get("/health?deep=1").status_code == 200
+
+    from services.dynamodb_service import DynamoDBServiceError
+    monkeypatch.setattr(app_module, "get_document", lambda _id: (_ for _ in ()).throw(DynamoDBServiceError("down")))
+    assert test_client.get("/health?deep=1").status_code == 503
+
     assert test_client.get("/").status_code == 200
     assert test_client.get("/documents").status_code == 302
     assert test_client.get("/documents/abc").status_code == 302

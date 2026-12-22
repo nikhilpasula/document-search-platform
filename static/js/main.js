@@ -62,7 +62,7 @@ function ago(iso) {
   if (a < 2592000) return rtf.format(Math.round(s / 86400), 'day');
   return dtf.format(d);
 }
-const termsOf = q => [...new Set(String(q).toLowerCase().split(/[^\p{L}\p{N}_-]+/u).filter(t => t.length > 1))];
+const termsOf = q => [...new Set(String(q).toLowerCase().split(/[^\p{L}\p{N}_-]+/u).filter(t => t.length > 0))];
 function highlight(text, terms) {
   const safe = esc(text);
   if (!terms.length) return safe;
