@@ -1,9 +1,14 @@
-"""Application-level authentication and demo user store."""
+"""Application-level authentication, rate limiting, and demo user store."""
 
 import os
-from typing import Dict, Optional
+import time
+from typing import Dict, List, Optional
 
 from werkzeug.security import check_password_hash, generate_password_hash
+
+MAX_FAILED_ATTEMPTS = 5
+LOCKOUT_WINDOW_SECONDS = 60
+_FAILED_ATTEMPTS: Dict[str, List[float]] = {}
 
 
 def _build_demo_users() -> Dict[str, Dict[str, str]]:
@@ -35,6 +40,33 @@ def _build_demo_users() -> Dict[str, Dict[str, str]]:
 
 
 DEMO_USERS = _build_demo_users()
+
+
+def is_login_rate_limited(client_key: str) -> bool:
+    """Return True if the client key exceeded MAX_FAILED_ATTEMPTS in the window."""
+    now = time.monotonic()
+    recent = [
+        ts for ts in _FAILED_ATTEMPTS.get(client_key, [])
+        if now - ts < LOCKOUT_WINDOW_SECONDS
+    ]
+    _FAILED_ATTEMPTS[client_key] = recent
+    return len(recent) >= MAX_FAILED_ATTEMPTS
+
+
+def record_failed_login(client_key: str) -> None:
+    """Record a failed login timestamp for rate limiting."""
+    now = time.monotonic()
+    recent = [
+        ts for ts in _FAILED_ATTEMPTS.get(client_key, [])
+        if now - ts < LOCKOUT_WINDOW_SECONDS
+    ]
+    recent.append(now)
+    _FAILED_ATTEMPTS[client_key] = recent
+
+
+def clear_login_attempts(client_key: str) -> None:
+    """Reset failed login counter on successful authentication."""
+    _FAILED_ATTEMPTS.pop(client_key, None)
 
 
 def authenticate_user(username: str, password: str) -> Optional[Dict[str, str]]:

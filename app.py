@@ -8,7 +8,12 @@ from flask import Flask, jsonify, redirect, render_template, request, session
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from config import Config
-from services.auth_service import authenticate_user
+from services.auth_service import (
+    authenticate_user,
+    clear_login_attempts,
+    is_login_rate_limited,
+    record_failed_login,
+)
 from services.dynamodb_service import (
     DynamoDBServiceError,
     create_document,
@@ -127,17 +132,24 @@ def create_app() -> Flask:
             500,
         )
 
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
     @app.get("/")
     def index():
         return render_template("index.html")
 
     @app.get("/documents")
     def documents_page():
-        return render_template("documents.html")
+        return redirect("/#/documents", code=302)
 
     @app.get("/documents/<document_id>")
     def document_details_page(document_id: str):
-        return render_template("document_details.html", document_id=document_id)
+        return redirect("/#/documents", code=302)
 
     @app.get("/health")
     def health():
@@ -146,13 +158,22 @@ def create_app() -> Flask:
     # ─── Authentication Endpoints ─────────────────────────────────────────
     @app.post("/api/auth/login")
     def api_login():
+        client_key = request.remote_addr or "unknown"
+        if is_login_rate_limited(client_key):
+            return (
+                jsonify({"error": "Too many failed login attempts. Please wait a minute and try again."}),
+                429,
+            )
+
         data = request.get_json(silent=True) or {}
         username = data.get("username", "")
         password = data.get("password", "")
         user = authenticate_user(username, password)
         if not user:
+            record_failed_login(client_key)
             return jsonify({"error": "Invalid username or password."}), 401
 
+        clear_login_attempts(client_key)
         session.clear()
         session["username"] = user["username"]
         session["display_name"] = user["display_name"]
@@ -349,7 +370,7 @@ def create_app() -> Flask:
 
         role = user["role"]
         try:
-            docs = list_documents()
+            docs = list_documents(include_text=False)
             authorized = [
                 doc
                 for doc in docs

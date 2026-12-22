@@ -52,6 +52,11 @@ def test_reject_invalid_utf8_txt():
         extract_txt_text(b"\xff\xfe\x00\x00invalid")
 
 
+def test_extract_utf8_bom_txt():
+    bom_bytes = b"\xef\xbb\xbfHospital SOP Header"
+    assert extract_txt_text(bom_bytes) == "Hospital SOP Header"
+
+
 def test_clean_and_normalize_text():
     raw = "  Amazon   Web\n\nServices   provides\tCloud Computing.  "
     assert clean_text(raw) == "Amazon Web Services provides Cloud Computing."

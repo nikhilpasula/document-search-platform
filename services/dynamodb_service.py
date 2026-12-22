@@ -80,7 +80,10 @@ def get_document(document_id: str) -> Optional[Dict[str, Any]]:
         raise DynamoDBServiceError(f"Failed to fetch document '{document_id}': {exc}") from exc
 
 
-def list_documents(status_filter: Optional[str] = None) -> List[Dict[str, Any]]:
+def list_documents(
+    status_filter: Optional[str] = None,
+    include_text: bool = True,
+) -> List[Dict[str, Any]]:
     """List all document records (excluding audit events) using a paginated Scan."""
     table = _get_table()
     scan_kwargs: Dict[str, Any] = {}
@@ -88,6 +91,17 @@ def list_documents(status_filter: Optional[str] = None) -> List[Dict[str, Any]]:
     if status_filter:
         filter_expr = filter_expr & Attr("status").eq(status_filter)
     scan_kwargs["FilterExpression"] = filter_expr
+
+    if not include_text:
+        scan_kwargs["ProjectionExpression"] = (
+            "document_id, filename, title, s3_key, file_type, file_size, "
+            "uploaded_at, #st, #dm, department, version, lifecycle, "
+            "reference_id, review_date, access_scope, error_message"
+        )
+        scan_kwargs["ExpressionAttributeNames"] = {
+            "#st": "status",
+            "#dm": "domain",
+        }
 
     items: List[Dict[str, Any]] = []
     try:

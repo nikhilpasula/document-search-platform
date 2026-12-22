@@ -66,7 +66,7 @@ def extract_txt_text(file_data: Union[bytes, BinaryIO]) -> str:
     stream = _to_bytes_io(file_data)
     raw_bytes = stream.read()
     try:
-        decoded = raw_bytes.decode("utf-8")
+        decoded = raw_bytes.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise TextExtractionError(
             "TXT file must be valid UTF-8 encoded text."

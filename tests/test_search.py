@@ -69,7 +69,7 @@ def client(monkeypatch):
     def fake_get_document(doc_id):
         return fake_db.get(doc_id)
 
-    def fake_list_documents(status_filter=None):
+    def fake_list_documents(status_filter=None, include_text=True):
         items = list(fake_db.values())
         if status_filter:
             items = [i for i in items if i.get("status") == status_filter]
@@ -117,8 +117,27 @@ def client(monkeypatch):
 
 def test_health_and_index_render(client):
     test_client, _, _, _ = client
-    assert test_client.get("/health").status_code == 200
+    res = test_client.get("/health")
+    assert res.status_code == 200
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "DENY"
     assert test_client.get("/").status_code == 200
+    assert test_client.get("/documents").status_code == 302
+    assert test_client.get("/documents/abc").status_code == 302
+
+
+def test_login_rate_limiting(client):
+    test_client, _, _, _ = client
+    from services.auth_service import _FAILED_ATTEMPTS
+    _FAILED_ATTEMPTS.clear()
+
+    for _ in range(5):
+        r = _login(test_client, "admin", "wrong-password")
+        assert r.status_code == 401
+
+    blocked = _login(test_client, "admin", "Admin@123")
+    assert blocked.status_code == 429
+    _FAILED_ATTEMPTS.clear()
 
 
 def test_unauthenticated_requests_rejected(client):

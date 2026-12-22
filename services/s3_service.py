@@ -64,7 +64,8 @@ def generate_download_url(
         "Key": s3_key,
     }
     if filename:
-        params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+        safe_name = filename.replace('"', "").replace("\r", "").replace("\n", "")
+        params["ResponseContentDisposition"] = f'attachment; filename="{safe_name}"'
     try:
         return client.generate_presigned_url(
             "get_object",
