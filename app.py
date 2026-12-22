@@ -294,6 +294,28 @@ def create_app() -> Flask:
         }
         content_type = CONTENT_TYPES.get(file_type, "application/octet-stream")
 
+        try:
+            existing_docs = list_documents(include_pages=False)
+            for existing in existing_docs:
+                if (
+                    existing.get("extraction_status") == "COMPLETED"
+                    and existing.get("sha256") == sha256_hex
+                    and can_view_document(user, existing)
+                ):
+                    dup_name = existing.get("title") or existing.get("filename") or sanitized_name
+                    return (
+                        jsonify(
+                            {
+                                "success": False,
+                                "error": f"Duplicate file rejected: '{dup_name}' with identical content already exists.",
+                            }
+                        ),
+                        409,
+                    )
+        except DynamoDBServiceError:
+            logger.exception("Failed to check duplicate documents")
+            return jsonify({"success": False, "error": "Temporary AWS database error. Please try again."}), 503
+
         initial_pub_status = "PRIVATE" if role == "STUDENT" else "PUBLISHED"
         initial_record = {
             "document_id": document_id,

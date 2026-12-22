@@ -217,6 +217,23 @@ def test_campussearch_upload_moderation_search_and_isolation(client):
     assert res_up.get_json()["publication_status"] == "PUBLISHED"
     assert res_up.get_json()["page_count"] == 2
 
+    # Duplicate file content (even with a different filename) is rejected with 409
+    dup_res = test_client.post(
+        "/api/upload",
+        data={
+            "file": (BytesIO(pdf_bytes), "cn_unit4_copy.pdf"),
+            "title": "Duplicate CN Notes",
+            "branch": "CSE",
+            "semester": "5",
+            "subject_code": "CN",
+            "document_category": "LECTURE_NOTES",
+            "academic_year": "2025-2026",
+        },
+        content_type="multipart/form-data",
+    )
+    assert dup_res.status_code == 409
+    assert "Duplicate file rejected" in dup_res.get_json()["error"]
+
     # 3. Student searches published document -> gets exact Page 1 excerpt + cross-page check
     assert _login(test_client, "student", "Student@123").status_code == 200
     s_res = test_client.get("/api/search?q=TCP+congestion+control&subject_code=CN&academic_year=2025-2026")
