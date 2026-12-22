@@ -56,6 +56,7 @@
   button { cursor: pointer; border: 0; background: none; }
   a { color: inherit; text-decoration: none; }
   svg { flex-shrink: 0; }
+  [hidden] { display: none !important; }
   :focus-visible { outline: 2px solid var(--mint-deep); outline-offset: 2px; border-radius: 6px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .skip { position: absolute; left: 16px; top: -48px; z-index: 999; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--r-sm); transition: top 160ms; }
@@ -90,16 +91,16 @@
 
   /* ─── Nav ─── */
   .nav { position: sticky; top: 0; z-index: 80; background: rgba(246, 245, 244, 0.86); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid var(--hair); }
-  .nav-inner { height: 60px; display: flex; align-items: center; gap: 20px; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; letter-spacing: -0.02em; }
+  .nav-inner { height: 60px; display: flex; align-items: center; gap: 14px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; letter-spacing: -0.02em; white-space: nowrap; flex-shrink: 0; }
   .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(145deg, #0f3a47, #04161c); display: grid; place-items: center; color: var(--mint); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
   .brand-tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--txt-bg); color: var(--teal); letter-spacing: 0.02em; }
-  .nav-links { display: flex; gap: 4px; list-style: none; }
-  .nav-links a { display: block; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink-2); transition: background 150ms, color 150ms; }
+  .nav-links { display: flex; gap: 4px; list-style: none; flex-shrink: 0; }
+  .nav-links a { display: block; padding: 6px 11px; border-radius: 8px; font-size: 14px; color: var(--ink-2); white-space: nowrap; transition: background 150ms, color 150ms; }
   .nav-links a:hover { color: var(--ink); background: rgba(11, 40, 51, 0.05); }
   .nav-links a[aria-current="page"] { color: var(--ink); font-weight: 500; background: rgba(11, 40, 51, 0.07); }
-  .nav-spacer { flex: 1; }
-  .role-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--ink); border: 1px solid var(--hair-strong); }
+  .nav-spacer { flex: 1; min-width: 8px; }
+  .role-badge { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; flex-shrink: 0; background: var(--surface-2); color: var(--ink); border: 1px solid var(--hair-strong); }
   .role-badge.admin { background: var(--ok-bg); color: var(--ok); border-color: rgba(20, 108, 67, 0.25); }
   .role-badge.clinician { background: var(--info-bg); color: var(--info); border-color: rgba(29, 78, 216, 0.25); }
   .auth-gate { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 24px 16px; background: rgba(4, 22, 28, 0.62); backdrop-filter: blur(6px); animation: fade 160ms ease-out; }
@@ -122,7 +123,7 @@
   .demo-btns { display: grid; gap: 6px; }
   .demo-btn { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--hair-strong); background: #fafaf9; font-size: 13px; text-align: left; }
   .demo-btn:hover { background: var(--surface-2); border-color: var(--ink-3); }
-  .nav-search { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; min-width: 190px; border-radius: 9px; border: 1px solid var(--hair-strong); background: var(--surface); color: var(--ink-3); font-size: 13px; transition: border-color 150ms; }
+  .nav-search { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; min-width: 175px; white-space: nowrap; flex-shrink: 0; border-radius: 9px; border: 1px solid var(--hair-strong); background: var(--surface); color: var(--ink-3); font-size: 13px; transition: border-color 150ms; }
   .nav-search:hover { border-color: var(--ink-3); }
   .nav-search .grow { flex: 1; text-align: left; }
 
