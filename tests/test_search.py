@@ -165,9 +165,34 @@ def test_unauthenticated_and_rate_limiting(client):
 def test_campussearch_upload_moderation_search_and_isolation(client):
     test_client, fake_db, fake_s3, _ = client
 
-    # 1. Student cannot upload
+    # 1. Student uploads a personal PRIVATE note -> searchable immediately by that student only
     assert _login(test_client, "student", "Student@123").status_code == 200
-    assert test_client.post("/api/upload", data={"file": (BytesIO(b"x"), "x.txt")}).status_code == 403
+    priv_res = test_client.post(
+        "/api/upload",
+        data={
+            "file": (BytesIO(b"My personal Bellman-Ford study notes"), "my_notes.txt"),
+            "title": "My Personal CN Notes",
+            "branch": "CSE",
+            "semester": "5",
+            "subject_code": "CN",
+            "document_category": "LECTURE_NOTES",
+            "academic_year": "2025-2026",
+        },
+        content_type="multipart/form-data",
+    )
+    assert priv_res.status_code == 201
+    priv_id = priv_res.get_json()["document_id"]
+    assert priv_res.get_json()["publication_status"] == "PRIVATE"
+    assert test_client.get("/api/search?q=Bellman-Ford").get_json()["total_results"] == 1
+
+    # Another user/faculty cannot see student's PRIVATE file
+    assert _login(test_client, "faculty2", "Faculty@123").status_code == 200
+    assert test_client.get(f"/api/documents/{priv_id}").status_code == 404
+    assert test_client.get("/api/search?q=Bellman-Ford").get_json()["total_results"] == 0
+
+    # Student can delete their own PRIVATE file
+    assert _login(test_client, "student", "Student@123").status_code == 200
+    assert test_client.delete(f"/api/documents/{priv_id}").status_code == 200
 
     # 2. Faculty uploads CN Unit IV PDF -> starts in PENDING_REVIEW
     assert _login(test_client, "faculty", "Faculty@123").status_code == 200

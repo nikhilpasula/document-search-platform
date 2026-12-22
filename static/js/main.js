@@ -12,6 +12,7 @@ const CATEGORY_LABELS = {
 };
 
 const PUB_LABELS = {
+  PRIVATE: 'Private',
   PENDING_REVIEW: 'Pending Review',
   RETURNED: 'Returned',
   PUBLISHED: 'Published',
@@ -413,6 +414,7 @@ function renderDrawerContent(d, loadingText = false) {
     textHtml = d.pages.map(p => `${p.page_no ? `<span class="page-block-label">── Page ${p.page_no} ──</span>\n` : ''}${highlight(p.text, terms)}`).join('\n\n');
   }
   const canResubmit = state.user && (d.uploadedBy === state.user.username || state.role === 'ADMIN') && d.publicationStatus === 'RETURNED';
+  const canDelete = state.role === 'ADMIN' || (d.publicationStatus === 'PRIVATE' && state.user && d.uploadedBy === state.user.username);
   $('#drawer').innerHTML = `
     <div class="drawer-head">${tile(d.name)}
       <div style="flex:1;min-width:0"><h2 id="drawerTitle">${esc(d.title)}</h2><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${pubBadge(d.publicationStatus)}<span class="badge domain">${esc(d.subjectCode)} · Sem ${d.semester}</span></div></div>
@@ -433,7 +435,7 @@ function renderDrawerContent(d, loadingText = false) {
     </div>
     <div class="drawer-foot">
       <div style="display:flex;gap:6px">
-        ${state.role === 'ADMIN' ? `<button class="btn btn-danger btn-sm" id="deleteDoc">${ic('trash', 14)} Delete</button>` : ''}
+        ${canDelete ? `<button class="btn btn-danger btn-sm" id="deleteDoc">${ic('trash', 14)} Delete</button>` : ''}
         ${canResubmit ? `<button class="btn btn-outline btn-sm" id="resubmitDoc">Resubmit</button>` : ''}
       </div>
       ${d.extractionStatus === 'COMPLETED' ? `<button class="btn btn-primary btn-sm" id="dlDoc">${ic('download', 14)} Download Original</button>` : ''}
@@ -542,9 +544,10 @@ async function handleFiles(files) {
     try {
       const doc = await api.upload(file, meta, p => { $('.q-bar > i', li).style.width = `${Math.round(p)}%`; });
       li.classList.add('done'); $('.q-bar > i', li).style.width = '100%';
-      $('.q-state', li).textContent = `Pending Review (${doc.type === 'pdf' ? `${doc.pageCount} pages` : 'TXT'})`;
+      const isPrivate = doc.publicationStatus === 'PRIVATE';
+      $('.q-state', li).textContent = `${isPrivate ? 'Ready to search' : 'Pending Review'} (${doc.type === 'pdf' ? `${doc.pageCount} pages` : doc.type.toUpperCase()})`;
       $('.q-state', li).style.color = 'var(--ok)';
-      toast(`${file.name} submitted for Admin review`);
+      toast(isPrivate ? `${file.name} uploaded and ready to search` : `${file.name} submitted for Admin review`);
       anyUploaded = true;
     } catch (e) { fail(e.message || 'Upload failed'); anyUploaded = true; }
   }
@@ -627,12 +630,17 @@ function applyAuthState(user) {
 
   if (authed) {
     const isAdmin = user.role === 'ADMIN';
-    const canUpload = user.role === 'ADMIN' || user.role === 'FACULTY';
     $('#navAuditItem').hidden = !isAdmin;
     $('#navUsersItem').hidden = !isAdmin;
     $('#navReviewItem').hidden = !isAdmin;
-    $('#navUpload').hidden = !canUpload;
-    $('#uploadSection').hidden = !canUpload;
+    $('#navUpload').hidden = false;
+    $('#uploadSection').hidden = false;
+    const uploadDesc = $('#uploadSection .section-head p');
+    if (uploadDesc) {
+      uploadDesc.textContent = user.role === 'STUDENT'
+        ? 'Your personal uploads are private to your account and searchable immediately.'
+        : 'Faculty uploads start in Pending Review until approved and published by an Administrator.';
+    }
     $('#userBadge').textContent = `${user.display_name} · ${user.role}`;
     $('#userBadge').className = `role-badge ${user.role.toLowerCase()}`;
     $('#activeRoleLabel').textContent = ROLE_LABELS[user.role] || user.role;

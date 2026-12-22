@@ -214,6 +214,7 @@
   .badge.processing, .badge.under_review, .badge.draft, .badge.pending_review, .badge.returned { color: var(--warn); background: var(--warn-bg); }
   .badge.failed { color: var(--err); background: var(--err-bg); }
   .badge.archived, .badge.domain { color: var(--ink-2); background: var(--surface-2); }
+  .badge.private { color: var(--info); background: var(--info-bg); }
   .badge.ref { color: var(--teal); background: var(--txt-bg); font-family: 'JetBrains Mono', monospace; }
   .page-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--info-bg); color: var(--info); font-family: 'JetBrains Mono', monospace; }
 

@@ -190,7 +190,12 @@ def search_documents(
             if not can_view_document(user, doc):
                 continue
         else:
-            if ext_status != "COMPLETED" or pub_status != "PUBLISHED":
+            is_own_private = (
+                user is not None
+                and pub_status == "PRIVATE"
+                and doc.get("uploaded_by") == user.get("username")
+            )
+            if ext_status != "COMPLETED" or (pub_status != "PUBLISHED" and not is_own_private):
                 continue
             if user and not can_view_document(user, doc):
                 continue

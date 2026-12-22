@@ -263,9 +263,8 @@ def create_app() -> Flask:
             return err_resp
 
         role = user["role"]
-        if role not in {"FACULTY", "ADMIN"}:
-            log_audit_event("ACCESS_DENIED", role, details="Upload denied for STUDENT role")
-            return jsonify({"success": False, "error": "Students cannot upload documents."}), 403
+        if role not in VALID_ROLES:
+            return jsonify({"success": False, "error": "Unauthorized role."}), 403
 
         if "file" not in request.files:
             return jsonify({"success": False, "error": "No file part in request."}), 400
@@ -295,6 +294,7 @@ def create_app() -> Flask:
         }
         content_type = CONTENT_TYPES.get(file_type, "application/octet-stream")
 
+        initial_pub_status = "PRIVATE" if role == "STUDENT" else "PENDING_REVIEW"
         initial_record = {
             "document_id": document_id,
             "schema_version": 1,
@@ -304,7 +304,7 @@ def create_app() -> Flask:
             "file_size": file_size,
             "sha256": sha256_hex,
             "extraction_status": "PROCESSING",
-            "publication_status": "PENDING_REVIEW",
+            "publication_status": initial_pub_status,
             "uploaded_by": user["username"],
             "uploaded_at": now,
             "updated_at": now,
@@ -356,16 +356,21 @@ def create_app() -> Flask:
                 details=f"user={user['username']}, subject={meta['subject_code']}, cat={meta['document_category']}",
             )
 
+            upload_msg = (
+                "Personal document uploaded and ready to search."
+                if initial_pub_status == "PRIVATE"
+                else "Document uploaded and submitted for review."
+            )
             return (
                 jsonify(
                     {
                         "success": True,
-                        "message": "Document uploaded and submitted for review.",
+                        "message": upload_msg,
                         "document_id": document_id,
                         "title": meta["title"],
                         "filename": sanitized_name,
                         "extraction_status": "COMPLETED",
-                        "publication_status": "PENDING_REVIEW",
+                        "publication_status": initial_pub_status,
                         "page_count": page_count,
                     }
                 ),
@@ -684,13 +689,17 @@ def create_app() -> Flask:
         user, err_resp = _require_auth()
         if err_resp:
             return err_resp
-        if user["role"] != "ADMIN":
-            return jsonify({"error": "Only Administrators can delete documents."}), 403
 
         try:
             doc = get_document(document_id)
             if not doc:
                 return jsonify({"error": "Document not found."}), 404
+            is_own_private = (
+                doc.get("publication_status") == "PRIVATE"
+                and doc.get("uploaded_by") == user["username"]
+            )
+            if user["role"] != "ADMIN" and not is_own_private:
+                return jsonify({"error": "Only Administrators (or owners of private files) can delete documents."}), 403
             s3_key = doc.get("s3_key")
             delete_document_record(document_id)
             if s3_key:

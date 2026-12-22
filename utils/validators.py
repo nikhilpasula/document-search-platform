@@ -35,7 +35,7 @@ DOCUMENT_CATEGORIES: Dict[str, str] = {
 }
 
 EXTRACTION_STATUSES = {"PROCESSING", "COMPLETED", "FAILED"}
-PUBLICATION_STATUSES = {"PENDING_REVIEW", "RETURNED", "PUBLISHED", "ARCHIVED"}
+PUBLICATION_STATUSES = {"PRIVATE", "PENDING_REVIEW", "RETURNED", "PUBLISHED", "ARCHIVED"}
 VALID_ROLES = {"STUDENT", "FACULTY", "ADMIN"}
 
 
@@ -201,11 +201,13 @@ def can_view_document(user: Optional[Dict[str, str]], doc: Dict[str, Any]) -> bo
     if role == "ADMIN":
         return True
     if role == "STUDENT":
-        return ext_status == "COMPLETED" and pub_status == "PUBLISHED"
+        if ext_status == "COMPLETED" and pub_status == "PUBLISHED":
+            return True
+        return pub_status == "PRIVATE" and doc.get("uploaded_by") == username
     if role == "FACULTY":
         if ext_status == "COMPLETED" and pub_status == "PUBLISHED":
             return True
-        return doc.get("uploaded_by") == username
+        return pub_status != "PRIVATE" and doc.get("uploaded_by") == username
     return False
 
 
