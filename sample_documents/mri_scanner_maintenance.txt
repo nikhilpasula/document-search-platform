@@ -1,0 +1,12 @@
+Biomedical Equipment Maintenance Checklist (Fictional)
+Asset ID: ASSET-MRI-402
+Manufacturer: Meridian MedTech
+Model: MagnetoScan 3T
+Department: Radiology & Biomedical Engineering
+Facility: North Wing Imaging Suite
+Last Service Date: 2026-11-15
+Checklist Summary:
+- Cryogen level verified within nominal operating range.
+- Emergency quench vent valve inspected and cleared.
+- RF coil calibration completed and logged by biomedical engineering staff.
+- Next scheduled preventive maintenance due: 2027-02-15.

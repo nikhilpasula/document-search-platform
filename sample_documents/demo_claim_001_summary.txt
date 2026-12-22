@@ -1,0 +1,10 @@
+Insurance Claim Supporting Document (Fictional Prototype)
+Claim ID: DEMO-CLAIM-001
+Synthetic Patient ID: DEMO-P001
+Insurer: Horizon Health Assurance (Demo)
+Billing Category: Inpatient Encounter Summary
+Status: Submitted for Review
+Notes:
+- This is a fictional administrative document for keyword search demonstration only.
+- Contains no real patient data, reimbursement calculations, or adjudication decisions.
+- Supporting attachments: discharge summary and laboratory panel reference.

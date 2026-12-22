@@ -1,12 +1,17 @@
-"""Amazon DynamoDB operations for document metadata and extracted text."""
+"""Amazon DynamoDB operations for document metadata, extracted text, and audit logs."""
 
+from datetime import datetime, timezone
+import logging
 from typing import Any, Dict, List, Optional
+import uuid
 
 import boto3
 from boto3.dynamodb.conditions import Attr
 from botocore.exceptions import BotoCoreError, ClientError
 
 from config import Config
+
+logger = logging.getLogger(__name__)
 
 
 class DynamoDBServiceError(Exception):
@@ -24,9 +29,10 @@ def _get_table():
 def create_document(metadata: Dict[str, Any]) -> Dict[str, Any]:
     """Insert a new document record into DynamoDB."""
     table = _get_table()
+    item = {"record_type": "DOCUMENT", **metadata}
     try:
-        table.put_item(Item=metadata)
-        return metadata
+        table.put_item(Item=item)
+        return item
     except (ClientError, BotoCoreError) as exc:
         raise DynamoDBServiceError(f"Failed to create document record: {exc}") from exc
 
@@ -66,17 +72,22 @@ def get_document(document_id: str) -> Optional[Dict[str, Any]]:
     table = _get_table()
     try:
         response = table.get_item(Key={"document_id": document_id})
-        return response.get("Item")
+        item = response.get("Item")
+        if item and item.get("record_type") == "AUDIT":
+            return None
+        return item
     except (ClientError, BotoCoreError) as exc:
         raise DynamoDBServiceError(f"Failed to fetch document '{document_id}': {exc}") from exc
 
 
 def list_documents(status_filter: Optional[str] = None) -> List[Dict[str, Any]]:
-    """List all document records using a paginated DynamoDB Scan."""
+    """List all document records (excluding audit events) using a paginated Scan."""
     table = _get_table()
     scan_kwargs: Dict[str, Any] = {}
+    filter_expr = Attr("record_type").ne("AUDIT")
     if status_filter:
-        scan_kwargs["FilterExpression"] = Attr("status").eq(status_filter)
+        filter_expr = filter_expr & Attr("status").eq(status_filter)
+    scan_kwargs["FilterExpression"] = filter_expr
 
     items: List[Dict[str, Any]] = []
     try:
@@ -90,7 +101,6 @@ def list_documents(status_filter: Optional[str] = None) -> List[Dict[str, Any]]:
     except (ClientError, BotoCoreError) as exc:
         raise DynamoDBServiceError(f"Failed to list documents: {exc}") from exc
 
-    # Sort newest uploads first
     items.sort(key=lambda item: item.get("uploaded_at", ""), reverse=True)
     return items
 
@@ -109,3 +119,52 @@ def delete_document_record(document_id: str) -> None:
         raise DynamoDBServiceError(f"Failed to delete document '{document_id}': {exc}") from exc
     except BotoCoreError as exc:
         raise DynamoDBServiceError(f"Failed to delete document '{document_id}': {exc}") from exc
+
+
+def log_audit_event(
+    event_type: str,
+    actor_role: str,
+    target_id: str = "",
+    target_name: str = "",
+    details: str = "",
+) -> None:
+    """Record an audit trail event in DynamoDB (best-effort)."""
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    audit_id = f"AUDIT#{timestamp}#{uuid.uuid4().hex[:8]}"
+    item = {
+        "document_id": audit_id,
+        "record_type": "AUDIT",
+        "event_type": event_type,
+        "actor_role": (actor_role or "admin").lower(),
+        "target_id": target_id,
+        "target_name": target_name,
+        "details": details[:300],
+        "timestamp": timestamp,
+    }
+    try:
+        table = _get_table()
+        table.put_item(Item=item)
+    except (ClientError, BotoCoreError, DynamoDBServiceError) as exc:
+        logger.warning("Audit log write skipped: %s", exc)
+
+
+def list_audit_logs(limit: int = 50) -> List[Dict[str, Any]]:
+    """Retrieve recent audit trail events from DynamoDB."""
+    table = _get_table()
+    scan_kwargs: Dict[str, Any] = {
+        "FilterExpression": Attr("record_type").eq("AUDIT")
+    }
+    items: List[Dict[str, Any]] = []
+    try:
+        while True:
+            response = table.scan(**scan_kwargs)
+            items.extend(response.get("Items", []))
+            last_key = response.get("LastEvaluatedKey")
+            if not last_key:
+                break
+            scan_kwargs["ExclusiveStartKey"] = last_key
+    except (ClientError, BotoCoreError) as exc:
+        raise DynamoDBServiceError(f"Failed to list audit logs: {exc}") from exc
+
+    items.sort(key=lambda item: item.get("timestamp", ""), reverse=True)
+    return items[:limit]
