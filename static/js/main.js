@@ -591,20 +591,25 @@ function closeSignInModal() { $('#authGate').hidden = true; }
 function updateHeroGreeting(user) {
   const el = $('#heroGreeting');
   if (!el) return;
-  if (!user) { el.textContent = ''; return; }
+  el.textContent = '';
+  if (!user) return;
   const name = (user.display_name || user.username || 'there').trim();
   const hour = new Date().getHours();
   const tod = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const prompts = [
-    `${tod}, ${name}.`,
-    `${tod}, ${name} — what's on your mind today?`,
-    `Welcome, ${name} — what can I help with?`,
-    `Hey ${name}, what are we working on?`,
-    `${name}, how can I help you today?`,
-    `Ready when you are, ${name}.`,
-    `Where should we begin, ${name}?`
+    [`${tod}, `, `${name}.`],
+    [`${tod}, ${name} — `, `what's on your mind today?`],
+    [`Welcome, ${name} — `, `what can I help with?`],
+    [`Hey ${name}, `, `what are we working on?`],
+    [`${name}, `, `how can I help you today?`],
+    [`Ready when you are, `, `${name}.`],
+    [`Where should we begin, `, `${name}?`]
   ];
-  el.textContent = prompts[Math.floor(Math.random() * prompts.length)];
+  const [lead, accent] = prompts[Math.floor(Math.random() * prompts.length)];
+  el.appendChild(document.createTextNode(lead));
+  const em = document.createElement('em');
+  em.textContent = accent;
+  el.appendChild(em);
 }
 
 function applyAuthState(user) {

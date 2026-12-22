@@ -126,8 +126,9 @@
   .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-soft); }
   .hero h1 { font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5.8vw, 64px); line-height: 1.05; letter-spacing: -0.025em; margin: 20px auto 14px; max-width: 820px; }
   .hero h1 em { font-style: italic; color: var(--mint); }
-  .hero-lead { max-width: 600px; margin: 0 auto 14px; color: var(--on-night-2); font-size: 16.5px; line-height: 1.55; }
-  .hero-greeting { margin: 0 auto 22px; font-size: 15px; font-weight: 500; color: var(--mint); letter-spacing: -0.01em; min-height: 22px; }
+  .hero-lead { max-width: 600px; margin: 0 auto 30px; color: var(--on-night-2); font-size: 16.5px; line-height: 1.55; }
+  .hero-greeting { font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: clamp(26px, 3.8vw, 42px); line-height: 1.15; letter-spacing: -0.02em; color: var(--on-night); max-width: 780px; margin: 8px auto 26px; }
+  .hero-greeting em { font-style: italic; color: var(--mint); }
 
   .composer { position: relative; max-width: 800px; margin: 0 auto; background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px rgba(255,255,255,0.12), 0 20px 50px -10px rgba(0,0,0,0.5); transition: box-shadow 200ms; }
   .composer:focus-within { box-shadow: 0 0 0 2px var(--mint), 0 0 0 7px rgba(62, 207, 142, 0.18), 0 20px 50px -10px rgba(0,0,0,0.5); }
