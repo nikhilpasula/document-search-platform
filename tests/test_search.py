@@ -274,47 +274,55 @@ def test_aws_outage_handled_gracefully(client, monkeypatch):
 def test_real_account_creation_and_admin_user_management(client):
     test_client, _, _, _ = client
 
-    # Cannot self-register as ADMIN or with weak password
+    # Cannot self-register as ADMIN or with weak passwords (missing digit/special)
     assert test_client.post(
         "/api/auth/register",
-        json={"username": "hacker", "password": "Password123", "display_name": "Hacker", "role": "ADMIN"},
+        json={"username": "hacker", "password": "Password@123", "display_name": "Hacker", "role": "ADMIN"},
     ).status_code == 403
     assert test_client.post(
         "/api/auth/register",
-        json={"username": "nikhil.cse", "password": "short", "display_name": "Nikhil", "role": "STUDENT"},
+        json={"username": "nikhil@gmail.com", "password": "short", "display_name": "Nikhil", "role": "STUDENT"},
+    ).status_code == 400
+    assert test_client.post(
+        "/api/auth/register",
+        json={"username": "nikhil@gmail.com", "password": "PasswordOnly", "display_name": "Nikhil", "role": "STUDENT"},
+    ).status_code == 400
+    assert test_client.post(
+        "/api/auth/register",
+        json={"username": "nikhil@gmail.com", "password": "Password123", "display_name": "Nikhil", "role": "STUDENT"},
     ).status_code == 400
 
-    # Valid STUDENT registration succeeds & signs in
+    # Valid STUDENT registration with Gmail succeeds & signs in
     reg = test_client.post(
         "/api/auth/register",
-        json={"username": "nikhil.cse", "password": "MyPassword123", "display_name": "Nikhil Pasula", "role": "STUDENT"},
+        json={"username": "nikhil@gmail.com", "password": "MyPassword@123", "display_name": "Nikhil Pasula", "role": "STUDENT"},
     )
     assert reg.status_code == 201
     assert reg.get_json()["user"]["role"] == "STUDENT"
 
-    # Duplicate username rejected
+    # Duplicate email/username rejected
     assert test_client.post(
         "/api/auth/register",
-        json={"username": "nikhil.cse", "password": "MyPassword123", "display_name": "Dup", "role": "STUDENT"},
+        json={"username": "nikhil@gmail.com", "password": "MyPassword@123", "display_name": "Dup", "role": "STUDENT"},
     ).status_code == 409
 
     # Student cannot access admin users endpoint
     assert test_client.get("/api/admin/users").status_code == 403
 
-    # Sign out and sign back in with new account
+    # Sign out and sign back in with new Gmail account
     test_client.post("/api/auth/logout")
-    assert _login(test_client, "nikhil.cse", "MyPassword123").status_code == 200
+    assert _login(test_client, "nikhil@gmail.com", "MyPassword@123").status_code == 200
 
-    # Admin lists users and disables nikhil.cse
+    # Admin lists users and disables nikhil@gmail.com
     assert _login(test_client, "admin", "Admin@123").status_code == 200
     users_res = test_client.get("/api/admin/users")
     assert users_res.status_code == 200
     assert len(users_res.get_json()["users"]) == 1
 
-    dis = test_client.patch("/api/admin/users/nikhil.cse", json={"active": False})
+    dis = test_client.patch("/api/admin/users/nikhil@gmail.com", json={"active": False})
     assert dis.status_code == 200
     assert dis.get_json()["active"] is False
 
     # Disabled user cannot sign in
     test_client.post("/api/auth/logout")
-    assert _login(test_client, "nikhil.cse", "MyPassword123").status_code == 401
+    assert _login(test_client, "nikhil@gmail.com", "MyPassword@123").status_code == 401

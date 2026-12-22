@@ -19,7 +19,7 @@ MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_WINDOW_SECONDS = 60
 _FAILED_ATTEMPTS: Dict[str, List[float]] = {}
 
-USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
+USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._+-]{2,63}(@[a-z0-9.-]+\.[a-z]{2,})?$")
 SELF_REGISTER_ROLES = {"STUDENT", "FACULTY"}
 
 
@@ -101,7 +101,7 @@ def register_user(
     norm_user = (username or "").strip().lower()
     if not USERNAME_RE.fullmatch(norm_user):
         raise ValidationError(
-            "Username must be 3-32 lowercase letters, numbers, dots, underscores, or hyphens.",
+            "Enter a valid username (3+ chars) or email address (e.g. name@gmail.com).",
             400,
             "INVALID_USERNAME",
         )
@@ -112,8 +112,17 @@ def register_user(
     if len(clean_name) < 2 or len(clean_name) > 60:
         raise ValidationError("Display name must be 2 to 60 characters.", 400, "INVALID_NAME")
 
-    if not password or len(password) < 8:
-        raise ValidationError("Password must be at least 8 characters long.", 400, "WEAK_PASSWORD")
+    if (
+        not password
+        or len(password) < 8
+        or not re.search(r"\d", password)
+        or not re.search(r"[^A-Za-z0-9\s]", password)
+    ):
+        raise ValidationError(
+            "Password must be at least 8 characters and include at least 1 digit and 1 special character.",
+            400,
+            "WEAK_PASSWORD",
+        )
 
     norm_role = (role or "STUDENT").strip().upper()
     if norm_role not in SELF_REGISTER_ROLES:

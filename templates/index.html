@@ -86,12 +86,17 @@
 
     <form class="auth-form" id="loginForm">
       <div class="field">
-        <label for="loginUser">Username</label>
-        <input id="loginUser" type="text" autocomplete="username" required placeholder="student, faculty, or admin" />
+        <label for="loginUser">Username or Email</label>
+        <input id="loginUser" type="text" autocomplete="username" required placeholder="username or name@gmail.com" />
       </div>
       <div class="field">
         <label for="loginPass">Password</label>
-        <input id="loginPass" type="password" autocomplete="current-password" required placeholder="Enter password" />
+        <div class="pw-wrap">
+          <input id="loginPass" type="password" autocomplete="current-password" required placeholder="Enter password" />
+          <button type="button" class="pw-toggle" data-pw-target="loginPass" aria-label="Show password">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
       </div>
       <div class="auth-err" id="loginErr" hidden></div>
       <button class="btn btn-primary" type="submit" id="loginBtn">Sign in</button>
@@ -104,8 +109,8 @@
       </div>
       <div style="display:grid;grid-template-columns:1fr 130px;gap:10px">
         <div class="field">
-          <label for="regUser">Username</label>
-          <input id="regUser" type="text" autocomplete="username" required minlength="3" maxlength="32" placeholder="nikhil.cse" />
+          <label for="regUser">Username or Email</label>
+          <input id="regUser" type="text" autocomplete="username" required minlength="3" maxlength="80" placeholder="nikhil@gmail.com" />
         </div>
         <div class="field">
           <label for="regRole">Account Role</label>
@@ -116,8 +121,18 @@
         </div>
       </div>
       <div class="field">
-        <label for="regPass">Password (min 8 characters)</label>
-        <input id="regPass" type="password" autocomplete="new-password" required minlength="8" placeholder="Create a strong password" />
+        <label for="regPass">Password</label>
+        <div class="pw-wrap">
+          <input id="regPass" type="password" autocomplete="new-password" required minlength="8" placeholder="Create a strong password" />
+          <button type="button" class="pw-toggle" data-pw-target="regPass" aria-label="Show password">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <ul class="pw-rules" id="pwRules" aria-live="polite">
+          <li data-rule="len">At least 8 characters</li>
+          <li data-rule="digit">At least 1 number (0–9)</li>
+          <li data-rule="special">At least 1 special character (!@#$%…)</li>
+        </ul>
       </div>
       <div class="auth-err" id="regErr" hidden></div>
       <button class="btn btn-primary" type="submit" id="regBtn">Create account &amp; sign in</button>

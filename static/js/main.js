@@ -624,6 +624,29 @@ $('#heroSignInBtn').addEventListener('click', () => openSignInModal('login'));
 $('#closeSignInBtn').addEventListener('click', closeSignInModal);
 $('#authGate').addEventListener('mousedown', e => { if (e.target.id === 'authGate') closeSignInModal(); });
 $$('[data-auth-tab]').forEach(b => b.addEventListener('click', () => switchAuthTab(b.dataset.authTab)));
+const EYE_OPEN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M1 1l22 22"/></svg>';
+$$('.pw-toggle').forEach(btn => btn.addEventListener('click', () => {
+  const input = document.getElementById(btn.dataset.pwTarget);
+  if (!input) return;
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+  btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+}));
+const checkPwRules = val => {
+  const rules = {
+    len: val.length >= 8,
+    digit: /\d/.test(val),
+    special: /[^A-Za-z0-9\s]/.test(val)
+  };
+  Object.entries(rules).forEach(([k, ok]) => {
+    const li = $(`#pwRules [data-rule="${k}"]`);
+    if (li) li.classList.toggle('ok', ok);
+  });
+  return rules.len && rules.digit && rules.special;
+};
+$('#regPass').addEventListener('input', e => checkPwRules(e.target.value));
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); const errEl = $('#loginErr'); errEl.hidden = true; $('#loginBtn').disabled = true;
   try { const user = await api.login($('#loginUser').value, $('#loginPass').value); toast(`Signed in as ${user.display_name}`); applyAuthState(user); }
@@ -631,7 +654,13 @@ $('#loginForm').addEventListener('submit', async e => {
   finally { $('#loginBtn').disabled = false; }
 });
 $('#registerForm').addEventListener('submit', async e => {
-  e.preventDefault(); const errEl = $('#regErr'); errEl.hidden = true; $('#regBtn').disabled = true;
+  e.preventDefault(); const errEl = $('#regErr'); errEl.hidden = true;
+  if (!checkPwRules($('#regPass').value)) {
+    errEl.textContent = 'Password must be at least 8 characters and include a number and a special character.';
+    errEl.hidden = false;
+    return;
+  }
+  $('#regBtn').disabled = true;
   try {
     const user = await api.register({
       display_name: $('#regName').value,
